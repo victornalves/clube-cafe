@@ -23,7 +23,7 @@ from app.domain.models import (
     Usuario,
 )
 from app.domain.prevalidacao import prevalidar
-from app.services import documentos, eventos, membros, registros
+from app.services import avisos, documentos, eventos, membros, registros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 from app.services.registros import transicionar
 
@@ -104,6 +104,7 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
         descricao=f'Contrato e CPR gerados e enviados para assinatura, janela até {_hora(envelope.expira_em)}',
         dados={'envelope': envelope.versao, 'documentos': {d.tipo.value: d.sha256 for d in envelope.documentos}},
     )  # fmt: skip
+    avisos.pedir_assinaturas(s, registro, envelope)
     return []
 
 
@@ -136,6 +137,7 @@ def assinar(s: Session, usuario: Usuario, registro_id: int) -> Registro:
             s, registro, 'concluir_assinaturas', Quem.SISTEMA, autor=None,
             descricao='Contrato assinado por todas as partes',
         )  # fmt: skip
+        avisos.envelope_assinado(s, registro, envelope)
     return registro
 
 
@@ -172,6 +174,7 @@ def reabrir_janela(s: Session, usuario: Usuario, registro_id: int) -> Registro:
         'Todas as partes assinam de novo',
         dados={'envelope': envelope.versao},
     )  # fmt: skip
+    avisos.pedir_assinaturas(s, registro, envelope, reaberto=True)
     return registro
 
 

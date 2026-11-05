@@ -391,3 +391,4 @@ class EmailSimulado(Base):
     link: Mapped[str | None] = mapped_column(String(300))
     rotulo_link: Mapped[str | None] = mapped_column(String(100))
     proposta_id: Mapped[int | None] = mapped_column(ForeignKey('proposta_adesao.id'))
+    registro_id: Mapped[int | None] = mapped_column(ForeignKey('registro.id'))

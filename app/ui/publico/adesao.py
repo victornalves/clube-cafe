@@ -11,7 +11,7 @@ from app.services import adesao, auth, emails
 from app.services.adesao import Arquivo, DadosProponente, DadosProposta, DocumentoDeMembroAtivo
 from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
 from app.ui.componentes import notificar_erros
-from app.ui.tema import INICIO, aviso_simulado, layout_publico, titulo_pagina
+from app.ui.tema import INICIO, aviso_simulado, entrar_como, layout_publico, titulo_pagina
 
 UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
        'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']  # fmt: skip
@@ -381,14 +381,40 @@ def caixa_de_emails():
             ui.button('Atualizar', icon='refresh', on_click=ui.navigate.reload).props('flat no-caps')
         if not lista:
             ui.label('Nenhum e-mail ainda.').classes('text-grey-8')
-        for email in lista:
-            with ui.card().classes('w-full'):
-                with ui.row().classes('w-full items-start justify-between no-wrap'):
-                    with ui.column().classes('gap-0'):
-                        ui.label(email.assunto).classes('text-subtitle1 text-weight-medium')
-                        ui.label(f'Para {email.para_nome} <{email.para_email}>').classes('text-body2 text-grey-8')
-                    ui.label(_hora(email.criado_em)).classes('text-caption text-grey-7 text-right')
-                ui.label(email.corpo).classes('text-body2')
-                if email.link:
-                    ui.button(email.rotulo_link or 'Abrir', icon='open_in_new',
-                              on_click=lambda link=email.link: ui.navigate.to(link)).props('unelevated no-caps')  # fmt: skip
+            return
+
+        destinatarios = {e.para_email: f'{e.para_nome} <{e.para_email}>' for e in reversed(lista)}
+        filtro = ui.select({'': 'Todos os destinatários', **destinatarios}, value='', label='Para').classes('w-80')
+        personas = {e for e, _, _ in auth.PERSONAS_DEMO}
+
+        @ui.refreshable
+        def mensagens():
+            for email in lista:
+                if filtro.value and email.para_email != filtro.value:
+                    continue
+                _email(email, email.para_email in personas)
+
+        mensagens()
+        filtro.on_value_change(mensagens.refresh)
+
+
+def _email(email, persona: bool):
+    with ui.card().classes('w-full'):
+        with ui.row().classes('w-full items-start justify-between no-wrap'):
+            with ui.column().classes('gap-0'):
+                ui.label(email.assunto).classes('text-subtitle1 text-weight-medium')
+                ui.label(f'Para {email.para_nome} <{email.para_email}>').classes('text-body2 text-grey-8')
+            ui.label(_hora(email.criado_em)).classes('text-caption text-grey-7 text-right')
+        ui.label(email.corpo).classes('text-body2')
+        if not email.link:
+            return
+        rotulo = email.rotulo_link or 'Abrir'
+        if email.registro_id and persona:
+            # O link do registro pede login: na demonstração, entra como o destinatário e já abre o registro
+            primeiro = email.para_nome.split()[0]
+            ui.button(f'{rotulo} como {primeiro}', icon='login',
+                      on_click=lambda: entrar_como(email.para_email, email.link)).props('unelevated no-caps')  # fmt: skip
+        else:
+            ui.button(rotulo, icon='open_in_new', on_click=lambda: ui.navigate.to(email.link)).props(
+                'unelevated no-caps'
+            )

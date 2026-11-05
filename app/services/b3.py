@@ -15,7 +15,7 @@ from app.domain import b3, prazos
 from app.domain.b3 import RespostaB3
 from app.domain.estados import Estado, Quem
 from app.domain.models import CprNaB3Simulada, EnvioB3, Papel, Registro, SimuladorB3, Usuario
-from app.services import envelopes, registros
+from app.services import avisos, envelopes, registros
 from app.services.erros import ErroDeNegocio, exigir_papel
 from app.services.registros import transicionar
 
@@ -116,6 +116,7 @@ def _confirmar(s, registro: Registro, numero_controle: str):
         s, registro, 'confirmar_b3', Quem.SISTEMA, autor=None,
         descricao=f'Registro confirmado pela B3, sob o número {numero_controle}',
     )  # fmt: skip
+    avisos.registrado(s, registro, envelopes.atual(registro))
 
 
 def _processar(s: Session, registro: Registro, *, autor: Usuario | None, tentativas: int, consultar_antes: bool):

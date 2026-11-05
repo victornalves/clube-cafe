@@ -140,3 +140,40 @@ def test_selo_diz_de_quem_falta_a_assinatura(s, partes):
     envelopes.assinar(s, partes['corretor'].usuario, r.id)
     assert r.estado == Estado.ASSINADO
     assert {selo[quem]() for quem in partes} == {'Assinado'}
+
+
+def test_partes_recebem_email_para_assinar_e_quando_assinado(s, partes):
+    from app.services import b3, emails
+
+    r = rascunho(s, partes, corretor=True)
+    gerar(s, partes, r)
+    pedidos = emails.do_registro(s, r.id)
+    para = {e.para_email: e for e in pedidos}
+    # Todas as partes, inclusive quem criou (o vendedor)
+    assert set(para) == {partes[q].usuario.email for q in ('vendedor', 'comprador', 'corretor')}
+    assert all(e.link == f'/registros/{r.id}' and e.assunto == f'Assine o registro {r.numero}' for e in pedidos)
+    assert para[partes['vendedor'].usuario.email].corpo.startswith('Você gerou')
+    assert 'assina o contrato e a CPR' in para[partes['comprador'].usuario.email].corpo
+    assert 'assina o contrato como corretor' in para[partes['corretor'].usuario.email].corpo
+
+    for quem in ('vendedor', 'comprador'):
+        envelopes.assinar(s, partes[quem].usuario, r.id)
+    assert len(emails.do_registro(s, r.id)) == 3  # ninguém é avisado a cada assinatura, só no fim
+    envelopes.assinar(s, partes['corretor'].usuario, r.id)
+    assinados = emails.do_registro(s, r.id)[3:]
+    assert len(assinados) == 3 and all('assinado por todas as partes' in e.assunto for e in assinados)
+
+    b3.processar_assinados(s)
+    registrados = emails.do_registro(s, r.id)[6:]
+    assert len(registrados) == 3 and all(r.numero_controle_b3 in e.corpo for e in registrados)
+
+
+def test_reabrir_janela_pede_assinaturas_de_novo(s, partes):
+    from app.services import emails
+
+    r = rascunho(s, partes)
+    gerar(s, partes, r)
+    envelopes.expirar_vencidos(s, agora=datetime.now(UTC) + timedelta(days=1))
+    envelopes.reabrir_janela(s, partes['vendedor'].usuario, r.id)
+    reabertos = emails.do_registro(s, r.id)[2:]
+    assert len(reabertos) == 2 and all('reabriu a janela' in e.corpo for e in reabertos)

@@ -107,15 +107,16 @@ def marca_destaque():
             ui.element('div').classes('marca-fio gt-xs')
 
 
-def entrar_como(email: str):
+def entrar_como(email: str, destino: str | None = None) -> bool:
     """Login de demonstração: troca de pessoa num clique (CLUBE_LOGIN_DEMO)."""
     with sessao() as s:
         usuario = auth.autenticar_demo(s, email)
     if usuario is None:
         ui.notify('Usuário de demonstração não encontrado. Rode scripts.seed ou scripts.demo.', type='warning')
-        return
+        return False
     app.storage.user['usuario_id'] = usuario.id
-    ui.navigate.to(INICIO[usuario.papel])
+    ui.navigate.to(destino or INICIO[usuario.papel])
+    return True
 
 
 @contextmanager

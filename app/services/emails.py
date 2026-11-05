@@ -20,6 +20,7 @@ def enviar(
     link: str | None = None,
     rotulo_link: str | None = None,
     proposta_id: int | None = None,
+    registro_id: int | None = None,
 ) -> EmailSimulado:
     email = EmailSimulado(
         criado_em=datetime.now(UTC),
@@ -30,6 +31,7 @@ def enviar(
         link=link,
         rotulo_link=rotulo_link,
         proposta_id=proposta_id,
+        registro_id=registro_id,
     )
     s.add(email)
     s.flush()
@@ -46,4 +48,10 @@ def caixa(s: Session, limite: int = 200) -> list[EmailSimulado]:
 def da_proposta(s: Session, proposta_id: int) -> list[EmailSimulado]:
     return list(
         s.scalars(select(EmailSimulado).where(EmailSimulado.proposta_id == proposta_id).order_by(EmailSimulado.id))
+    )
+
+
+def do_registro(s: Session, registro_id: int) -> list[EmailSimulado]:
+    return list(
+        s.scalars(select(EmailSimulado).where(EmailSimulado.registro_id == registro_id).order_by(EmailSimulado.id))
     )

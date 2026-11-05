@@ -380,3 +380,8 @@ Feito em 05/11/2026, com as decisões 1 a 9 acima aceitas. Acréscimos durante a
 - **Membro aprovado entra sem matrícula do imóvel**: a proposta não pede matrícula (o mockup não pede). Como vendedor, a pré-validação da CPR vai barrar até o backoffice completar o cadastro. Vale levar ao cliente se a matrícula entra na proposta.
 - **Tokens dos links guardados em claro** no banco, para o backoffice poder reexibir o link. Na Fase 1, com e-mail de verdade, guardar só o hash.
 - **Cenários de demonstração**: `scripts.demo` cria cinco propostas, uma em cada seção da fila (pronta, aguardando assinatura, em diligência, não seguiu, recusada).
+
+### Depois do Marco 4
+
+- **Selo do registro por parte**: "Aguardando sua assinatura" ou "Aguardando o comprador e o corretor", em vez de "Aguardando assinaturas" para todos. O membro vê "Assinado" no lugar de "Em processamento" entre a última assinatura e a confirmação da B3.
+- **E-mails do registro** (simulados, na mesma caixa): pedido de assinatura ao gerar o envelope e ao reabrir a janela, aviso de assinado por todas as partes e aviso de registrado na B3. Vão para todas as partes, inclusive quem criou. Não há e-mail a cada assinatura intermediária. Na caixa, o link do registro entra como o destinatário (só para as personas de demonstração) e abre o detalhe; a caixa ganhou filtro por destinatário.
