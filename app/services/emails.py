@@ -5,13 +5,26 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.models import EmailSimulado
+from app.domain.models import EmailSimulado, TipoEmail
 from app.services import auth
 from app.services.erros import AcessoNegado
+
+ROTULO_TIPO = {
+    TipoEmail.ADESAO_ASSINATURA: 'Adesão · pedido de assinatura',
+    TipoEmail.ADESAO_FILA: 'Adesão · na fila do comitê',
+    TipoEmail.ADESAO_NAO_SEGUIU: 'Adesão · não seguiu',
+    TipoEmail.ADESAO_DILIGENCIA: 'Adesão · diligência do comitê',
+    TipoEmail.ADESAO_RECUSADA: 'Adesão · recusada',
+    TipoEmail.ADESAO_APROVADA: 'Adesão · aprovada, criar senha',
+    TipoEmail.REGISTRO_ASSINATURA: 'Registro · pedido de assinatura',
+    TipoEmail.REGISTRO_ASSINADO: 'Registro · assinado por todos',
+    TipoEmail.REGISTRO_B3: 'Registro · confirmado na B3',
+}
 
 
 def enviar(
     s: Session,
+    tipo: TipoEmail,
     *,
     para_nome: str,
     para_email: str,
@@ -24,6 +37,7 @@ def enviar(
 ) -> EmailSimulado:
     email = EmailSimulado(
         criado_em=datetime.now(UTC),
+        tipo=tipo,
         para_nome=para_nome,
         para_email=para_email,
         assunto=assunto,

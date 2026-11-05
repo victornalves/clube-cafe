@@ -377,6 +377,18 @@ class AnexoProposta(Base):
     signatario: Mapped[SignatarioProposta | None] = relationship()
 
 
+class TipoEmail(enum.StrEnum):
+    ADESAO_ASSINATURA = 'adesao_assinatura'
+    ADESAO_FILA = 'adesao_fila'
+    ADESAO_NAO_SEGUIU = 'adesao_nao_seguiu'
+    ADESAO_DILIGENCIA = 'adesao_diligencia'
+    ADESAO_RECUSADA = 'adesao_recusada'
+    ADESAO_APROVADA = 'adesao_aprovada'
+    REGISTRO_ASSINATURA = 'registro_assinatura'
+    REGISTRO_ASSINADO = 'registro_assinado'
+    REGISTRO_B3 = 'registro_b3'
+
+
 class EmailSimulado(Base):
     """O MVP não envia e-mail: cada mensagem fica aqui, com o link que ela levaria (caixa de e-mails simulada)."""
 
@@ -391,4 +403,5 @@ class EmailSimulado(Base):
     link: Mapped[str | None] = mapped_column(String(300))
     rotulo_link: Mapped[str | None] = mapped_column(String(100))
     proposta_id: Mapped[int | None] = mapped_column(ForeignKey('proposta_adesao.id'))
+    tipo: Mapped[TipoEmail] = mapped_column(Enum(TipoEmail, native_enum=False, length=30))
     registro_id: Mapped[int | None] = mapped_column(ForeignKey('registro.id'))

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.catalogos import PRODUTOS
 from app.domain.formatos import formatar_inteiro, formatar_reais
-from app.domain.models import Assinatura, Envelope, PapelNoRegistro, Registro, TipoDocumento
+from app.domain.models import Assinatura, Envelope, PapelNoRegistro, Registro, TipoDocumento, TipoEmail
 from app.services import emails
 
 PAPEL = {
@@ -34,9 +34,10 @@ def _contrato(registro: Registro) -> str:
     return f'{registro.vendedor.nome} vende a {registro.comprador.nome} {_objeto(registro)}'
 
 
-def _enviar(s: Session, registro: Registro, a: Assinatura, assunto: str, corpo: str, rotulo: str):
+def _enviar(s: Session, tipo: TipoEmail, registro: Registro, a: Assinatura, assunto: str, corpo: str, rotulo: str):
     emails.enviar(
         s,
+        tipo,
         para_nome=a.nome_assinante,
         para_email=a.membro.usuario.email,
         assunto=assunto,
@@ -59,7 +60,15 @@ def pedir_assinaturas(s: Session, registro: Registro, envelope: Envelope, *, rea
             f'A janela de assinatura fecha em {_hora(envelope.expira_em)}; depois disso, o envelope precisa ser '
             'reaberto e todas as partes assinam de novo.'
         )
-        _enviar(s, registro, a, f'Assine o registro {registro.numero}', corpo, 'Abrir e assinar')
+        _enviar(
+            s,
+            TipoEmail.REGISTRO_ASSINATURA,
+            registro,
+            a,
+            f'Assine o registro {registro.numero}',
+            corpo,
+            'Abrir e assinar',
+        )
 
 
 def envelope_assinado(s: Session, registro: Registro, envelope: Envelope):
@@ -69,7 +78,15 @@ def envelope_assinado(s: Session, registro: Registro, envelope: Envelope):
         'Avisamos de novo quando a B3 confirmar.'
     )
     for a in envelope.assinaturas:
-        _enviar(s, registro, a, f'Registro {registro.numero} assinado por todas as partes', corpo, 'Ver o registro')
+        _enviar(
+            s,
+            TipoEmail.REGISTRO_ASSINADO,
+            registro,
+            a,
+            f'Registro {registro.numero} assinado por todas as partes',
+            corpo,
+            'Ver o registro',
+        )
 
 
 def registrado(s: Session, registro: Registro, envelope: Envelope):
@@ -78,4 +95,12 @@ def registrado(s: Session, registro: Registro, envelope: Envelope):
         f'{registro.numero_controle_b3}. O contrato e a CPR assinados ficam disponíveis no registro.'
     )
     for a in envelope.assinaturas:
-        _enviar(s, registro, a, f'Registro {registro.numero} confirmado na B3', corpo, 'Ver o registro')
+        _enviar(
+            s,
+            TipoEmail.REGISTRO_B3,
+            registro,
+            a,
+            f'Registro {registro.numero} confirmado na B3',
+            corpo,
+            'Ver o registro',
+        )

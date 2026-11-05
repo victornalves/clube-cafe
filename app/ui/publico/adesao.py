@@ -384,24 +384,38 @@ def caixa_de_emails():
             return
 
         destinatarios = {e.para_email: f'{e.para_nome} <{e.para_email}>' for e in reversed(lista)}
-        filtro = ui.select({'': 'Todos os destinatários', **destinatarios}, value='', label='Para').classes('w-80')
+        presentes = {e.tipo for e in lista}
+        tipos = {t.value: rotulo for t, rotulo in emails.ROTULO_TIPO.items() if t in presentes}
+        with ui.row().classes('w-full gap-4'):
+            para = ui.select({'': 'Todos os destinatários', **destinatarios}, value='', label='Para').classes(
+                'w-full sm:w-80'
+            )
+            tipo = ui.select({'': 'Todos os tipos', **tipos}, value='', label='Tipo').classes('w-full sm:w-72')
         personas = {e for e, _, _ in auth.PERSONAS_DEMO}
 
         @ui.refreshable
         def mensagens():
-            for email in lista:
-                if filtro.value and email.para_email != filtro.value:
-                    continue
+            filtrados = [
+                e
+                for e in lista
+                if (not para.value or e.para_email == para.value) and (not tipo.value or e.tipo == tipo.value)
+            ]
+            ui.label(f'{len(filtrados)} de {len(lista)} e-mails').classes('text-caption text-grey-7')
+            if not filtrados:
+                ui.label('Nenhum e-mail com esses filtros.').classes('text-grey-8')
+            for email in filtrados:
                 _email(email, email.para_email in personas)
 
         mensagens()
-        filtro.on_value_change(mensagens.refresh)
+        para.on_value_change(mensagens.refresh)
+        tipo.on_value_change(mensagens.refresh)
 
 
 def _email(email, persona: bool):
     with ui.card().classes('w-full'):
         with ui.row().classes('w-full items-start justify-between no-wrap'):
             with ui.column().classes('gap-0'):
+                ui.badge(emails.ROTULO_TIPO[email.tipo], color='grey-3', text_color='grey-9').classes('q-mb-xs')
                 ui.label(email.assunto).classes('text-subtitle1 text-weight-medium')
                 ui.label(f'Para {email.para_nome} <{email.para_email}>').classes('text-body2 text-grey-8')
             ui.label(_hora(email.criado_em)).classes('text-caption text-grey-7 text-right')

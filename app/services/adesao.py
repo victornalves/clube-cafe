@@ -21,6 +21,7 @@ from app.domain.models import (
     Papel,
     PropostaAdesao,
     SignatarioProposta,
+    TipoEmail,
     TipoPessoa,
     Usuario,
 )
@@ -198,7 +199,7 @@ def _email_assinatura(s: Session, proposta: PropostaAdesao, sig: SignatarioPropo
             'com a sua carta de recomendação anexada. Confira e assine, ou recuse se não reconhecer a indicação.'
         )
     emails.enviar(
-        s, para_nome=sig.nome, para_email=sig.email, proposta_id=proposta.id,
+        s, TipoEmail.ADESAO_ASSINATURA, para_nome=sig.nome, para_email=sig.email, proposta_id=proposta.id,
         assunto=f'{proposta.numero}: assine a proposta de adesão de {proposta.nome}', corpo=corpo,
         link=f'/adesao/assinar/{sig.token}', rotulo_link='Abrir a proposta e assinar',
     )  # fmt: skip
@@ -301,7 +302,7 @@ def assinar(s: Session, token: str) -> PropostaAdesao:
         _transicionar(s, proposta, 'completar_assinaturas', QuemAdesao.SISTEMA,
                       'As 3 assinaturas estão reunidas: proposta na fila do comitê')  # fmt: skip
         emails.enviar(
-            s, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
+            s, TipoEmail.ADESAO_FILA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
             assunto=f'{proposta.numero}: proposta na fila do comitê de admissão',
             corpo='As 3 assinaturas foram reunidas. O comitê de admissão se reúne uma vez por semana; '
             'você recebe outro e-mail com a decisão.',
@@ -317,7 +318,7 @@ def recusar_assinatura(s: Session, token: str) -> PropostaAdesao:
     _transicionar(s, proposta, 'recusar_assinatura', QuemAdesao.SIGNATARIO,
                   f'{sig.nome} recusou assinar como {adesao.PAPEIS[sig.papel].lower()}')  # fmt: skip
     emails.enviar(
-        s, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
+        s, TipoEmail.ADESAO_NAO_SEGUIU, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
         assunto=f'{proposta.numero}: a proposta não seguiu',
         corpo=f'{sig.nome} preferiu não assinar a sua proposta. Ela não segue para o comitê. '
         'Você pode fazer uma nova proposta quando quiser, com outros proponentes.',
@@ -411,7 +412,7 @@ def pedir_diligencia(s: Session, operador: Usuario, proposta_id: int, pedido: st
     _transicionar(s, proposta, 'pedir_diligencia', QuemAdesao.BACKOFFICE,
                   f'{operador.nome} pediu diligência: {pedido.strip()}', operador)  # fmt: skip
     emails.enviar(
-        s, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
+        s, TipoEmail.ADESAO_DILIGENCIA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
         assunto=f'{proposta.numero}: o comitê pediu mais informações',
         corpo=f'Antes de decidir, o comitê de admissão precisa do seguinte: {pedido.strip()}',
         link=f'/adesao/diligencia/{proposta.diligencia_token}', rotulo_link='Responder ao comitê',
@@ -469,7 +470,7 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
                       operador)  # fmt: skip
         # O candidato recebe aviso curto; o motivo e o parecer ficam internos (RN-30)
         emails.enviar(
-            s, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
+            s, TipoEmail.ADESAO_RECUSADA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
             assunto=f'{proposta.numero}: resultado da proposta de adesão',
             corpo='O comitê de admissão avaliou a sua proposta, e ela não foi aceita desta vez. '
             'Você pode propor de novo quando quiser.',
@@ -482,7 +483,7 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
                   f'Aprovada pelo comitê na {reuniao}, lançado por {operador.nome}. Conta de membro criada',
                   operador)  # fmt: skip
     emails.enviar(
-        s, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
+        s, TipoEmail.ADESAO_APROVADA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
         assunto=f'{proposta.numero}: bem-vindo à Câmara do Comércio de Café',
         corpo='Sua proposta foi aprovada pelo comitê de admissão. Crie a sua senha pelo link abaixo. '
         'No primeiro acesso, você assina os termos da Câmara; depois disso, já pode registrar contratos.',

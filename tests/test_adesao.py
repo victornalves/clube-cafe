@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.domain.adesao import SituacaoProposta as S
-from app.domain.models import Atuacao, EmailSimulado, Papel
+from app.domain.models import Atuacao, EmailSimulado, Papel, TipoEmail
 from app.services import adesao, auth, emails
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DocumentoDeMembroAtivo
 from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
@@ -53,6 +53,7 @@ def test_envio_cria_proposta_com_3_signatarios_e_emails(s):
     assert p.numero.startswith('PROP-')
     assert [x.papel for x in p.signatarios] == ['candidato', 'proponente_1', 'proponente_2']
     assert len([a for a in p.anexos if a.tipo == 'carta']) == 2
+    assert {e.tipo for e in emails.da_proposta(s, p.id)} == {TipoEmail.ADESAO_ASSINATURA}
     links = [e.link for e in emails.da_proposta(s, p.id)]
     assert links == [f'/adesao/assinar/{x.token}' for x in p.signatarios]
 

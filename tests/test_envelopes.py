@@ -177,3 +177,15 @@ def test_reabrir_janela_pede_assinaturas_de_novo(s, partes):
     envelopes.reabrir_janela(s, partes['vendedor'].usuario, r.id)
     reabertos = emails.do_registro(s, r.id)[2:]
     assert len(reabertos) == 2 and all('reabriu a janela' in e.corpo for e in reabertos)
+
+
+def test_emails_do_registro_tem_tipo(s, partes):
+    from app.domain.models import TipoEmail
+    from app.services import emails
+
+    r = rascunho(s, partes)
+    gerar(s, partes, r)
+    for quem in ('vendedor', 'comprador'):
+        envelopes.assinar(s, partes[quem].usuario, r.id)
+    tipos = [e.tipo for e in emails.do_registro(s, r.id)]
+    assert tipos == [TipoEmail.REGISTRO_ASSINATURA] * 2 + [TipoEmail.REGISTRO_ASSINADO] * 2
