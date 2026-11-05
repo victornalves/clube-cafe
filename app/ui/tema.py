@@ -8,8 +8,8 @@ from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
 from app.db import sessao
-from app.domain.models import Papel, Usuario
-from app.services import adesao, auth
+from app.domain.models import Papel, TipoPessoa, Usuario
+from app.services import adesao, auth, membros
 
 CORES = {
     'primary': '#3F5B2E',  # verde da folha e do nome
@@ -119,10 +119,23 @@ def entrar_como(email: str, destino: str | None = None) -> bool:
     return True
 
 
+def cargo(usuario: Usuario) -> str:
+    """Como a pessoa aparece no cabeçalho: backoffice, corretor, a empresa que ela representa, ou membro."""
+    if usuario.papel != Papel.MEMBRO:
+        return 'backoffice'
+    with sessao() as s:
+        membro = membros.do_usuario(s, usuario)
+        if membro.corretor:
+            return 'corretor'
+        return membro.nome if membro.tipo_pessoa == TipoPessoa.PJ else 'membro'
+
+
 @contextmanager
 def layout(usuario: Usuario):
     ui.colors(**CORES)
     backoffice = usuario.papel != Papel.MEMBRO
+    como = cargo(usuario)
+    quem = f'{usuario.nome} ({como})'
     with ui.header().classes('bg-white text-dark shadow-1 q-px-md q-py-sm items-center no-wrap'):
         marca()
         if backoffice:
@@ -131,8 +144,13 @@ def layout(usuario: Usuario):
         with ui.row().classes('items-center gap-1 gt-xs'):
             for rotulo, destino in MENU[usuario.papel]:
                 ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=primary')
+        saudacao = ui.label(f'Olá, {usuario.nome.split()[0]} ({como})')
+        # O menu do backoffice é largo: a saudação só cabe em tela grande; no resto, fica no menu da conta
+        saudacao.classes(f'text-body2 text-grey-8 q-ml-md ellipsis {"gt-md" if backoffice else "gt-sm"}')
+        saudacao.style('max-width: 320px')
+        saudacao.tooltip(quem)
         with ui.button(icon='account_circle').props('flat round color=primary'), ui.menu():
-            ui.menu_item(usuario.nome).props('disable')
+            ui.menu_item(quem).props('disable')
             for rotulo, destino in MENU[usuario.papel]:
                 ui.menu_item(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).classes('lt-sm')
             if auth.login_demo_ligado():
