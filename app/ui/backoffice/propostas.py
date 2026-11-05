@@ -111,9 +111,15 @@ def _cartao(p: PropostaAdesao):
 def _coluna(numero: int | None, titulo: str, explicacao: str, propostas: list[PropostaAdesao], destaque: bool = False):
     """Uma etapa do pipeline. Sem número, é a saída lateral (não seguiram)."""
     fundo = 'bg-orange-1' if destaque else ('bg-grey-2' if numero else 'bg-transparent')
-    borda = '' if numero else 'border: 1px dashed #bdbdbd;'
-    with ui.column().classes(f'{fundo} rounded-borders q-pa-sm gap-2').style(f'flex: 1 1 0; min-width: 220px; {borda}'):
-        with ui.row().classes('w-full items-center no-wrap gap-2'):
+    # Mesma borda em todas (transparente nas etapas), para as trilhas terem a mesma largura útil
+    borda = '1px solid transparent' if numero else '1px dashed #bdbdbd'
+    # A trilha desce até perto do fim da tela, mesmo vazia
+    with (
+        ui.column()
+        .classes(f'{fundo} rounded-borders q-pa-sm gap-2 no-wrap')
+        .style(f'border: {borda}; min-height: max(480px, calc(100vh - 230px))')
+    ):
+        with ui.row().classes('w-full items-center no-wrap gap-2').style('min-height: 22px'):
             if numero:
                 cor = 'accent' if destaque else 'primary'
                 ui.label(str(numero)).classes(
@@ -156,7 +162,12 @@ def fila(operador: Usuario):
         key=lambda p: p.decidido_em,
         reverse=True,
     )
-    with ui.row().classes('w-full no-wrap gap-3 items-stretch overflow-x-auto q-pb-sm'):
+    # Grid de 5 trilhas iguais; abaixo de 5 x 220px, rola para o lado
+    with (
+        ui.element('div')
+        .classes('w-full overflow-x-auto q-pb-sm')
+        .style('display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px')
+    ):
         _coluna(1, 'Assinaturas', 'Candidato e 2 proponentes assinam pelo link do e-mail.',
                 por[S.AGUARDANDO_ASSINATURAS])  # fmt: skip
         _coluna(2, 'Em diligência', 'O comitê pediu mais informações. Com a resposta, volta para a etapa 3.',
