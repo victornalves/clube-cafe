@@ -11,15 +11,16 @@ from app.services.erros import ErroDeNegocio
 COR_VISAO_MEMBRO = {
     'Rascunho': 'grey-7',
     'Aguardando assinaturas': 'accent',
-    'Em processamento': 'secondary',
+    'Assinado': 'secondary',
     'Registrado': 'primary',
     'Cancelado': 'grey-5',
 }
 
 
-def selo_estado(estado: Estado, interno: bool = False):
+def selo_estado(estado: Estado, interno: bool = False, texto: str | None = None):
+    """`texto` troca o rótulo (o selo personalizado da parte); a cor continua a do estado."""
     visao = VISAO_MEMBRO[estado]
-    texto = NOME_INTERNO[estado] if interno else visao
+    texto = texto or (NOME_INTERNO[estado] if interno else visao)
     ui.badge(texto, color=COR_VISAO_MEMBRO[visao]).classes('text-body2 q-px-sm')
 
 

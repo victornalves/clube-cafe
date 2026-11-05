@@ -4,7 +4,7 @@ from app.db import sessao
 from app.domain.estados import Estado
 from app.domain.formatos import formatar_documento
 from app.domain.models import Membro, Papel, Registro, Usuario
-from app.services import membros, registros
+from app.services import envelopes, membros, registros
 from app.ui.componentes import campo, resumo_objeto, selo_estado, valor_total
 from app.ui.tema import pagina, titulo_pagina
 
@@ -58,7 +58,7 @@ def meus_registros(usuario: Usuario):
                 with ui.row().classes('items-center gap-2'):
                     ui.label(r.numero).classes('text-subtitle1 text-weight-medium')
                     ui.label(_meu_papel(r, eu)).classes('text-caption text-grey-7')
-                selo_estado(r.estado)
+                selo_estado(r.estado, texto=envelopes.situacao_para_o_membro(r, eu.id))
             ui.label(_contraparte(r, eu)).classes('text-body1')
             with ui.element('div').classes('grid grid-cols-2 sm:grid-cols-3 gap-2 w-full'):
                 campo('Objeto', resumo_objeto(r))

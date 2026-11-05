@@ -183,7 +183,7 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
             ui.label('Este registro foi cancelado. A linha do tempo mostra quando e por quê.')
 
     elif envelope is not None and envelope.situacao == SituacaoEnvelope.CONCLUIDO:
-        # Assinado, enviando, falha ou correção: para o membro, tudo é "em processamento"
+        # Assinado, enviando, falha ou correção: para o membro, tudo é "Assinado"
         with bloco('Envelope assinado'):
             ui.label(
                 'Contrato assinado por todas as partes. O registro na B3 está em processamento; '
@@ -217,7 +217,7 @@ def detalhe(usuario: Usuario, registro: Registro):
         ui.label(registro.numero).classes('text-grey-8')
     with ui.row().classes('w-full items-center justify-between'):
         titulo_pagina(f'Contrato {registro.numero}', f'{registro.vendedor.nome} → {registro.comprador.nome}')
-        selo_estado(registro.estado)
+        selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id))
 
     _painel_envelope(usuario, registro, eu.id)
     _linha_do_tempo(usuario, registro)

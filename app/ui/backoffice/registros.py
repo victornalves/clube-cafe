@@ -84,7 +84,7 @@ def bloco_prazo(prazo: Prazo | None, estado: Estado):
                 'text-body2'
             )
         ui.label(
-            'Passado o limite, a CPR perde a validade. Enquanto isso, o membro vê "Em processamento" e não sabe '
+            'Passado o limite, a CPR perde a validade. Enquanto isso, o membro vê "Assinado" e não sabe '
             'que o prazo está correndo.'
         ).classes('text-caption text-grey-7')
 

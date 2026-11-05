@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import config
-from app.domain.estados import Estado, Quem
+from app.domain.estados import VISAO_MEMBRO, Estado, Quem
 from app.domain.models import (
     Assinatura,
     DominioB3,
@@ -34,6 +34,22 @@ def _agora() -> datetime:
 
 def atual(registro: Registro) -> Envelope | None:
     return registro.envelopes[-1] if registro.envelopes else None
+
+
+def situacao_para_o_membro(registro: Registro, membro_id: int) -> str:
+    """O selo do registro visto por uma das partes: diz de quem falta a assinatura (camada 1, personalizada)."""
+    visao = VISAO_MEMBRO[registro.estado]
+    envelope = atual(registro)
+    if registro.estado != Estado.AGUARDANDO_ASSINATURAS or envelope is None:
+        return visao
+    pendentes = envelope.pendentes()
+    if any(a.membro_id == membro_id for a in pendentes):
+        return 'Aguardando sua assinatura'
+    nomes = [f'o {a.papel.value}' for a in pendentes]
+    if not nomes:
+        return visao
+    lista = f'{", ".join(nomes[:-1])} e {nomes[-1]}' if len(nomes) > 1 else nomes[0]
+    return f'Aguardando {lista}'
 
 
 def _assinatura(m: Membro, papel: PapelNoRegistro) -> Assinatura:

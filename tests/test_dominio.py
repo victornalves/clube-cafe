@@ -16,7 +16,7 @@ def test_membro_ve_so_cinco_estados():
     assert set(estados.VISAO_MEMBRO.values()) == {
         'Rascunho',
         'Aguardando assinaturas',
-        'Em processamento',
+        'Assinado',
         'Registrado',
         'Cancelado',
     }

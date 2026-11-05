@@ -103,10 +103,10 @@ def test_membro_nao_usa_o_backoffice(s, partes, operador):
 
 
 def test_membro_ve_registro_mas_nao_a_falha():
-    # A falha na B3 aparece para o membro como "Em processamento" (camada 1)
+    # A falha na B3 aparece para o membro como "Assinado" (camada 1)
     from app.domain.estados import VISAO_MEMBRO
 
-    assert VISAO_MEMBRO[Estado.FALHA_B3] == VISAO_MEMBRO[Estado.EM_CORRECAO] == 'Em processamento'
+    assert VISAO_MEMBRO[Estado.FALHA_B3] == VISAO_MEMBRO[Estado.EM_CORRECAO] == 'Assinado'
 
 
 def test_prazo_legal_em_dias_uteis():

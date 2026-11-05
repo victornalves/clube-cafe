@@ -122,3 +122,21 @@ def test_linha_do_tempo_esconde_o_rascunho_da_outra_parte(s, partes):
     da_outra_parte = [e.tipo for e in envelopes.linha_do_tempo(s, partes['comprador'].usuario, r.id)]
     assert do_autor == ['registro_criado', 'prevalidacao_falhou', 'prevalidacao_passou', 'assinatura']
     assert da_outra_parte == ['registro_criado', 'prevalidacao_passou', 'assinatura']
+
+
+def test_selo_diz_de_quem_falta_a_assinatura(s, partes):
+    r = rascunho(s, partes, corretor=True)
+    gerar(s, partes, r)
+    selo = {quem: lambda quem=quem: envelopes.situacao_para_o_membro(r, partes[quem].id) for quem in partes}
+    assert selo['vendedor']() == 'Aguardando sua assinatura'
+
+    envelopes.assinar(s, partes['vendedor'].usuario, r.id)
+    assert selo['vendedor']() == 'Aguardando o comprador e o corretor'
+    assert selo['comprador']() == 'Aguardando sua assinatura'
+
+    envelopes.assinar(s, partes['comprador'].usuario, r.id)
+    assert selo['vendedor']() == selo['comprador']() == 'Aguardando o corretor'
+
+    envelopes.assinar(s, partes['corretor'].usuario, r.id)
+    assert r.estado == Estado.ASSINADO
+    assert {selo[quem]() for quem in partes} == {'Assinado'}

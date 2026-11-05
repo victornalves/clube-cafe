@@ -276,7 +276,7 @@ Decisões de implementação deste marco:
 - **Vencimento** é o último dia do mês de entrega.
 - **Reabrir a janela** gera um envelope novo (documentos e assinaturas do zero). Assinatura dada no envelope expirado não vale no novo.
 - **Corretor assina só o contrato**, como interveniente. Vendedor e comprador assinam contrato e CPR. Na PJ, quem assina é o representante.
-- **Assinado por todos** leva a `ASSINADO`, que o membro vê como "Em processamento". O envio à B3 é o Marco 3.
+- **Assinado por todos** leva a `ASSINADO`, que o membro vê como "Assinado". O envio à B3 é o Marco 3.
 - **A outra parte vê a linha do tempo a partir do envelope.** O que aconteceu no rascunho, incluindo falhas de pré-validação, é só do autor.
 - **PDFs ficam no banco** e saem por `/documentos/{id}`, com o mesmo isolamento do registro. Na Fase 1, storage privado.
 - **O horário dos eventos é gravado pelo Python.** O `now()` do Postgres devolve o início da transação e embaralharia a ordem dos eventos.
@@ -300,7 +300,7 @@ Decisões de implementação deste marco:
 - **O envio roda num job a cada 5 s**, que pega o que ficou `ASSINADO`. A assinatura e o envio não acontecem no mesmo clique.
 - **Resolução no MVP**: assumir, reenviar (sempre com consulta antes) e cancelar com motivo obrigatório. "Corrigir o envio" e "reassinatura" ficam para depois.
 - **Prazo legal**: 30 dias úteis a partir da data de emissão impressa na CPR, que é a abertura do envelope. Feriados nacionais e de MG (biblioteca `holidays`); feriado municipal fica de fora. A pergunta da emissão (envio ou última assinatura) continua aberta com o escritório.
-- **Para o membro**, falha e correção aparecem como "Em processamento"; ele só vê a confirmação ou o cancelamento.
+- **Para o membro**, falha e correção aparecem como "Assinado"; ele só vê a confirmação ou o cancelamento.
 - **O backoffice usa layout mais largo** (`max-w-7xl`) por causa das tabelas.
 - **Payload** com os nomes do Layout CPR 2.0 em snake_case, até o pacote de acesso trazer os nomes JSON reais.
 
