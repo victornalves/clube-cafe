@@ -34,7 +34,7 @@ def _hora(momento) -> str:
 
 def _ha(momento) -> str:
     dias = (datetime.now(UTC) - momento).days
-    return 'hoje' if dias == 0 else f'{dias} dia(s)'
+    return {0: 'hoje', 1: 'ontem'}.get(dias, f'há {dias} dias')
 
 
 def selo(situacao: str):
@@ -53,18 +53,83 @@ def _proponentes(p: PropostaAdesao) -> str:
     return {2: '2 membros', 1: '1 membro, 1 externo', 0: '2 externos'}[membros]
 
 
-def _tabela(titulo: str, explicacao: str | None, colunas: list[tuple[str, str]], linhas: list[dict]):
-    with ui.column().classes('w-full gap-1'):
-        ui.label(f'{titulo} ({len(linhas)})').classes('text-subtitle1 text-weight-medium text-primary')
-        if explicacao:
-            ui.label(explicacao).classes('text-caption text-grey-7')
-        if not linhas:
-            ui.label('Nenhuma.').classes('text-body2 text-grey-6 q-mb-sm')
-            return
-        cols = [{'name': c, 'label': rotulo, 'field': c, 'align': 'left'} for c, rotulo in colunas]
-        tabela = ui.table(columns=cols, rows=linhas, row_key='id').props('flat bordered dense').classes('w-full')
-        tabela.classes('cursor-pointer')
-        tabela.on('rowClick', lambda e: ui.navigate.to(f'/backoffice/propostas/{e.args[1]["id"]}'))
+def _assinou(sig) -> tuple[str, str, str]:
+    """Ícone, cor e dica de cada assinatura no cartão."""
+    papel = dominio.PAPEIS[sig.papel]
+    if sig.assinado_em:
+        return 'check_circle', 'primary', f'{papel}: {sig.nome} assinou'
+    if sig.recusado_em:
+        return 'cancel', 'negative', f'{papel}: {sig.nome} recusou'
+    return 'schedule', 'grey-5', f'{papel}: {sig.nome} ainda não assinou'
+
+
+def _linha(icone: str, texto: str, classes: str = 'text-grey-8'):
+    with ui.row().classes('items-center no-wrap gap-1'):
+        ui.icon(icone, size='xs').classes('text-grey-6')
+        ui.label(texto).classes(f'text-caption {classes}')
+
+
+def _cartao(p: PropostaAdesao):
+    with (
+        ui.card()
+        .classes('w-full q-pa-sm cursor-pointer hover:shadow-md gap-1')
+        .props('flat bordered')
+        .on('click', lambda p=p: ui.navigate.to(f'/backoffice/propostas/{p.id}'))
+    ):
+        ui.label(p.numero).classes('text-caption text-grey-7')
+        ui.label(p.nome).classes('text-body2 text-weight-medium leading-tight')
+        ui.label(f'{p.propriedade or "—"} · {p.cidade}/{p.uf}').classes('text-caption text-grey-8 leading-tight')
+        situacao = S(p.situacao)
+        if situacao == S.AGUARDANDO_ASSINATURAS:
+            with ui.row().classes('items-center gap-1 q-mt-xs'):
+                for sig in p.signatarios:
+                    icone, cor, dica = _assinou(sig)
+                    ui.icon(icone, color=cor, size='sm').tooltip(dica)
+                feitas = sum(1 for x in p.signatarios if x.assinado_em)
+                ui.label(f'{feitas} de 3').classes('text-caption text-grey-8 q-ml-xs')
+            perto = p.assinaturas_vencem_em - datetime.now(UTC) < timedelta(days=1)
+            _linha('event', f'Link vence {_hora(p.assinaturas_vencem_em)}',
+                   'text-negative text-weight-medium' if perto else 'text-grey-8')  # fmt: skip
+        elif situacao == S.EM_DILIGENCIA:
+            ui.label(p.diligencia_pedido or '').classes('text-caption text-secondary ellipsis-2-lines q-mt-xs')
+            _linha('hourglass_empty', f'Pedido {_ha(p.atualizado_em)}')
+        elif situacao == S.EM_FILA_COMITE:
+            if p.sacas_safra:
+                _linha('inventory_2', f'{formatar_inteiro(p.sacas_safra)} sacas/safra')
+            _linha('group', f'Proponentes: {_proponentes(p)}')
+            _linha('schedule', f'Entrou na fila {_ha(p.atualizado_em)}')
+        elif situacao in (S.APROVADA, S.RECUSADA):
+            with ui.row().classes('items-center gap-2 q-mt-xs'):
+                selo(p.situacao)
+                if p.reuniao_data:
+                    ui.label(f'reunião {p.reuniao_data:%d/%m}').classes('text-caption text-grey-8')
+        else:
+            _linha('block', dominio.ROTULO[situacao], 'text-grey-7')
+            _linha('event', _hora(p.atualizado_em), 'text-grey-7')
+
+
+def _coluna(numero: int | None, titulo: str, explicacao: str, propostas: list[PropostaAdesao], destaque: bool = False):
+    """Uma etapa do pipeline. Sem número, é a saída lateral (não seguiram)."""
+    fundo = 'bg-orange-1' if destaque else ('bg-grey-2' if numero else 'bg-transparent')
+    borda = '' if numero else 'border: 1px dashed #bdbdbd;'
+    with ui.column().classes(f'{fundo} rounded-borders q-pa-sm gap-2').style(f'flex: 1 1 0; min-width: 220px; {borda}'):
+        with ui.row().classes('w-full items-center no-wrap gap-2'):
+            if numero:
+                cor = 'accent' if destaque else 'primary'
+                ui.label(str(numero)).classes(
+                    f'bg-{cor} text-white text-caption text-weight-bold rounded-full flex flex-center'
+                ).style('width: 22px; height: 22px; flex: none')
+            ui.label(titulo).classes(
+                f'text-subtitle2 text-weight-bold {"text-primary" if numero else "text-grey-7"} leading-tight'
+            )
+            ui.space()
+            ui.badge(str(len(propostas)), color='accent' if destaque and propostas else 'grey-6')
+        # Altura fixa: os cartões começam na mesma linha em todas as colunas
+        ui.label(explicacao).classes('text-caption text-grey-7 leading-tight').style('min-height: 2.6em')
+        if not propostas:
+            ui.label('Nenhuma.').classes('text-caption text-grey-5 q-pa-sm')
+        for p in propostas:
+            _cartao(p)
 
 
 @pagina('/backoffice/propostas', Papel.OPERADOR, 'Propostas de adesão')
@@ -85,48 +150,21 @@ def fila(operador: Usuario):
                   on_click=lambda: ui.navigate.to('/backoffice/propostas/relatorio')).props(
             'unelevated no-caps' + ('' if prontas else ' disable'))  # fmt: skip
 
-    def assinatura(sig) -> str:
-        return 'Assinou' if sig.assinado_em else ('Recusou' if sig.recusado_em else 'Aguardando')
-
-    _tabela(
-        'Prontas para o comitê', 'As 3 assinaturas reunidas.',
-        [('numero', 'Número'), ('candidato', 'Candidato'), ('local', 'Propriedade e município'), ('sacas', 'Sacas/safra'),
-         ('proponentes', 'Proponentes'), ('ha', 'Na fila há')],
-        [{'id': p.id, 'numero': p.numero, 'candidato': p.nome,
-          'local': f'{p.propriedade or "—"} · {p.cidade}/{p.uf}',
-          'sacas': formatar_inteiro(p.sacas_safra) if p.sacas_safra else '—',
-          'proponentes': _proponentes(p), 'ha': _ha(p.atualizado_em)} for p in por[S.EM_FILA_COMITE]],
-    )  # fmt: skip
-    _tabela(
-        'Aguardando assinaturas', 'Candidato e proponentes assinam pelo link recebido por e-mail.',
-        [('numero', 'Número'), ('candidato', 'Candidato'), ('c', 'Candidato assinou?'), ('p1', 'Proponente 1'),
-         ('p2', 'Proponente 2'), ('vence', 'Link vence em')],
-        [{'id': p.id, 'numero': p.numero, 'candidato': p.nome, 'c': assinatura(p.signatarios[0]),
-          'p1': assinatura(p.signatarios[1]), 'p2': assinatura(p.signatarios[2]),
-          'vence': _hora(p.assinaturas_vencem_em)} for p in por[S.AGUARDANDO_ASSINATURAS]],
-    )  # fmt: skip
-    _tabela(
-        'Em diligência', 'Volta para "prontas" quando o candidato responder.',
-        [('numero', 'Número'), ('candidato', 'Candidato'), ('pedido', 'O que foi pedido'), ('ha', 'Pedido há')],
-        [{'id': p.id, 'numero': p.numero, 'candidato': p.nome, 'pedido': p.diligencia_pedido,
-          'ha': _ha(p.atualizado_em)} for p in por[S.EM_DILIGENCIA]],
-    )  # fmt: skip
-    nao_seguiram = por[S.ASSINATURA_RECUSADA] + por[S.EXPIRADA]
-    _tabela(
-        'Não seguiram', 'Proponente recusou ou o prazo venceu. O candidato pode fazer nova proposta.',
-        [('numero', 'Número'), ('candidato', 'Candidato'), ('motivo', 'O que aconteceu'), ('quando', 'Quando')],
-        [{'id': p.id, 'numero': p.numero, 'candidato': p.nome, 'motivo': dominio.ROTULO[S(p.situacao)],
-          'quando': _hora(p.atualizado_em)} for p in nao_seguiram],
-    )  # fmt: skip
-    decididas = [p for p in por[S.APROVADA] + por[S.RECUSADA] if p.decidido_em and p.decidido_em >= limite]
-    _tabela(
-        'Decididas nos últimos 30 dias', None,
-        [('numero', 'Número'), ('candidato', 'Candidato'), ('decisao', 'Decisão do comitê'),
-         ('reuniao', 'Reunião'), ('por', 'Lançado por')],
-        [{'id': p.id, 'numero': p.numero, 'candidato': p.nome, 'decisao': dominio.ROTULO[S(p.situacao)],
-          'reuniao': f'{p.reuniao_data:%d/%m/%Y}', 'por': p.decidido_por.nome if p.decidido_por else '—'}
-         for p in sorted(decididas, key=lambda p: p.decidido_em, reverse=True)],
-    )  # fmt: skip
+    nao_seguiram = sorted(por[S.ASSINATURA_RECUSADA] + por[S.EXPIRADA], key=lambda p: p.atualizado_em, reverse=True)
+    decididas = sorted(
+        [p for p in por[S.APROVADA] + por[S.RECUSADA] if p.decidido_em and p.decidido_em >= limite],
+        key=lambda p: p.decidido_em,
+        reverse=True,
+    )
+    with ui.row().classes('w-full no-wrap gap-3 items-stretch overflow-x-auto q-pb-sm'):
+        _coluna(1, 'Assinaturas', 'Candidato e 2 proponentes assinam pelo link do e-mail.',
+                por[S.AGUARDANDO_ASSINATURAS])  # fmt: skip
+        _coluna(2, 'Em diligência', 'O comitê pediu mais informações. Com a resposta, volta para a etapa 3.',
+                por[S.EM_DILIGENCIA])  # fmt: skip
+        _coluna(3, 'Pronta para o comitê', 'As 3 assinaturas reunidas. Entra no relatório da reunião.',
+                por[S.EM_FILA_COMITE], destaque=True)  # fmt: skip
+        _coluna(4, 'Decididas', 'Últimos 30 dias. A aprovada vira conta de membro.', decididas)
+        _coluna(None, 'Não seguiram', 'Proponente recusou ou o link venceu. Pode haver nova proposta.', nao_seguiram)
 
 
 # Registrada antes de /backoffice/propostas/{proposta_id}, que capturaria "relatorio"
