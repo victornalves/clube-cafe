@@ -16,7 +16,7 @@ from weasyprint import HTML
 
 from app.config import config
 from app.db import engine, sessao
-from app.domain.models import Atuacao, Base, PapelNoRegistro, PropostaAdesao, Registro, Usuario
+from app.domain.models import Atuacao, Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
 from app.services import adesao, b3, envelopes, registros
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta
 from app.services.registros import DadosObjeto, DadosPartes
@@ -36,25 +36,42 @@ def zerar():
         conexao.execute(text(f'TRUNCATE {", ".join(tabelas)} RESTART IDENTITY CASCADE'))
 
 
+# Apelido do membro → documento (seed)
+MEMBROS = {
+    'jose': '48291376069',
+    'tostado': '09455218000105',
+    'marta': '31845207904',
+    'rogerio': '70531928497',
+    'cooperativa': '21884653000150',
+    'helena': '26371845071',
+    'monteverde': '13772046000170',
+    'aurora': '05661328000172',
+}
+
+
 class Cenario:
     def __init__(self, s):
         self.s = s
         self.u = {u.email.split('@')[0]: u for u in s.scalars(select(Usuario))}
+        self.m = {apelido: s.scalar(select(Membro).where(Membro.documento == doc)) for apelido, doc in MEMBROS.items()}
         self.operador = self.u['claudia']
 
-    def membro(self, apelido: str) -> int:
-        return self.u[apelido].membro.id
+    def como(self, pessoa: str, membro: str) -> Usuario:
+        """A pessoa operando por um dos membros dela."""
+        usuario = self.u[pessoa]
+        usuario.membro_ativo_id = self.m[membro].id
+        return usuario
 
     def rascunho(self, autor, papel, vendedor, comprador, corretor=None, **objeto) -> Registro:
+        meu = {V: vendedor, C: comprador, CO: corretor}[papel]
+        usuario = self.como(autor, meu)
         r = registros.criar_rascunho(
             self.s,
-            self.u[autor],
-            DadosPartes(
-                papel, self.membro(vendedor), self.membro(comprador), self.membro(corretor) if corretor else None
-            ),
+            usuario,
+            DadosPartes(papel, self.m[vendedor].id, self.m[comprador].id, self.m[corretor].id if corretor else None),
         )
         if objeto:
-            registros.salvar_objeto(self.s, self.u[autor], r.id, DadosObjeto(**objeto))
+            registros.salvar_objeto(self.s, usuario, r.id, DadosObjeto(**objeto))
         return r
 
     def objeto(self, sacas, preco, regiao, armazem, mes, ano=ANO, adiantado=False) -> dict:
@@ -70,10 +87,18 @@ class Cenario:
         )
 
     def envelope(self, r: Registro, autor: str, *assinam: str):
-        erros = envelopes.gerar_envelope(self.s, self.u[autor], r.id)
+        """Gera o envelope e faz assinar cada parte de `assinam` (todas as pessoas que assinam por ela)."""
+        meu = {V: r.vendedor, C: r.comprador, CO: r.corretor}[r.papel_autor]
+        usuario = self.u[autor]
+        usuario.membro_ativo_id = meu.id
+        erros = envelopes.gerar_envelope(self.s, usuario, r.id)
         assert not erros, erros
-        for quem in assinam:
-            envelopes.assinar(self.s, self.u[quem], r.id)
+        for membro in assinam:
+            for v in self.m[membro].signatarios():
+                self.assina(r, v.usuario.email.split('@')[0], membro)
+
+    def assina(self, r: Registro, pessoa: str, membro: str):
+        envelopes.assinar(self.s, self.como(pessoa, membro), r.id)
 
     def emitido_ha(self, r: Registro, dias: int):
         """Recua a emissão, para a fila de pendências mostrar prazos diferentes."""
@@ -91,49 +116,54 @@ def montar():
         tres_pontas = ('Sul de Minas', 'Armazéns Gerais Três Pontas')
 
         # 1. Registrado, com corretor
-        r = c.rascunho('jose', V, 'jose', 'claudia.ferraz', 'rogerio', **c.objeto(600, '1610', *sul, 9))
-        c.envelope(r, 'jose', 'jose', 'claudia.ferraz', 'rogerio')
+        r = c.rascunho('jose', V, 'jose', 'monteverde', 'rogerio', **c.objeto(600, '1610', *sul, 9))
+        c.envelope(r, 'jose', 'jose', 'monteverde', 'rogerio')
         c.b3('sucesso')
 
         # 2. Registrado depois de uma recusa 422, resolvido pelo backoffice
-        r = c.rascunho('helena', V, 'helena', 'paulo', **c.objeto(1300, '1500', *tres_pontas, 7))
-        c.envelope(r, 'helena', 'helena', 'paulo')
+        r = c.rascunho('helena', V, 'cooperativa', 'aurora', **c.objeto(1300, '1500', *tres_pontas, 7))
+        c.envelope(r, 'helena', 'cooperativa', 'aurora')
         c.b3('recusa')
         b3.assumir(s, c.operador, r.id)
         b3.definir_modo_simulador(s, c.operador, 'sucesso')
         b3.reenviar(s, c.operador, r.id)
 
         # 3. Pendência urgente: 422, emitida há 5 semanas, ninguém assumiu
-        r = c.rascunho('jose', V, 'jose', 'rodrigo', **c.objeto(1200, '1480', *sul, 5))
-        c.envelope(r, 'jose', 'jose', 'rodrigo')
+        r = c.rascunho('jose', V, 'jose', 'tostado', **c.objeto(1200, '1480', *sul, 5))
+        c.envelope(r, 'jose', 'jose', 'tostado')
         c.emitido_ha(r, 39)
         c.b3('recusa')
 
         # 4. Pendência com prazo folgado: B3 fora do ar, 3 tentativas, já assumida
-        r = c.rascunho('helena', V, 'helena', 'rodrigo', 'rogerio', **c.objeto(800, '1520', *sul, 3))
-        c.envelope(r, 'helena', 'helena', 'rodrigo', 'rogerio')
+        r = c.rascunho('helena', V, 'cooperativa', 'tostado', 'rogerio', **c.objeto(800, '1520', *sul, 3))
+        c.envelope(r, 'helena', 'cooperativa', 'tostado', 'rogerio')
         c.emitido_ha(r, 6)
         c.b3('indisponivel')
         b3.assumir(s, c.operador, r.id)
 
         # 5. Janela expirada: só a cooperativa assinou
-        r = c.rascunho('helena', V, 'helena', 'claudia.ferraz', **c.objeto(450, '1550', *tres_pontas, 8))
-        c.envelope(r, 'helena', 'helena')
+        r = c.rascunho('helena', V, 'cooperativa', 'monteverde', **c.objeto(450, '1550', *tres_pontas, 8))
+        c.envelope(r, 'helena', 'cooperativa')
         envelopes.atual(r).expira_em = datetime.now(UTC) - timedelta(minutes=1)
         envelopes.expirar_vencidos(s)
 
         # 6. Rascunho pela metade: partes escolhidas, objeto em branco
-        c.rascunho('jose', V, 'jose', 'paulo')
+        c.rascunho('jose', V, 'jose', 'aurora')
 
         # 7. Rascunho pronto que vai barrar na pré-validação: Marta não tem matrícula no cadastro
         c.rascunho(
-            'marta', V, 'marta', 'rodrigo', **c.objeto(750, '1490', 'Cerrado Mineiro', 'Armazém Geral Patrocínio', 3)
+            'marta', V, 'marta', 'tostado', **c.objeto(750, '1490', 'Cerrado Mineiro', 'Armazém Geral Patrocínio', 3)
         )
 
-        # 8. Aguardando assinaturas, por último, para a janela começar a contar agora.
-        #    José já assinou; Rodrigo (Tostado) e Rogério (corretor) assinam ao vivo
-        r = c.rascunho('rogerio', CO, 'jose', 'rodrigo', 'rogerio', **c.objeto(2000, '1395', *sul, 12, ANO - 1))
+        # 8. Helena produtora (PF) vendendo, preparado por Bruno, da Tostado, que opera mas não assina.
+        #    Rascunho do comprador: Bruno gera o envelope ao vivo, e Rodrigo e Fernanda assinam juntos
+        c.rascunho('bruno', C, 'helena', 'tostado', **c.objeto(320, '1530', *sul, 10))
+
+        # 9. Aguardando assinaturas, por último, para a janela começar a contar agora.
+        #    José e Fernanda já assinaram; Rodrigo (o outro da Tostado) e Rogério (corretor) assinam ao vivo
+        r = c.rascunho('rogerio', CO, 'jose', 'tostado', 'rogerio', **c.objeto(2000, '1395', *sul, 12, ANO - 1))
         c.envelope(r, 'rogerio', 'jose')
+        c.assina(r, 'fernanda', 'tostado')
 
         b3.definir_modo_simulador(s, c.operador, 'sucesso')
 

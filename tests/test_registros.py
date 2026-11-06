@@ -63,7 +63,7 @@ def test_partes_invalidas(s, partes, dados, mensagem):
 
 def test_contraparte_sem_termos_aceitos_nao_pode_ser_escolhida(s, partes):
     sem_termos = fabricas.membro(s, termos=False)
-    with pytest.raises(ErroDeNegocio, match='aceitaram os termos'):
+    with pytest.raises(ErroDeNegocio, match='termos da Câmara aceitos'):
         registros.criar_rascunho(s, partes['vendedor'].usuario, DadosPartes(V, partes['vendedor'].id, sem_termos.id))
 
 

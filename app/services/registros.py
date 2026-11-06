@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Select, and_, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.domain import estados
 from app.domain.catalogos import ARMAZENS_POR_REGIAO, PRODUTOS
 from app.domain.estados import Estado, Quem
-from app.domain.models import Envelope, Membro, Papel, PapelNoRegistro, Registro, Usuario
+from app.domain.models import Assinatura, Envelope, Membro, Papel, PapelNoRegistro, Registro, Usuario, Vinculo
 from app.services import eventos, membros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 
@@ -35,33 +35,35 @@ class DadosObjeto:
     pagamento_adiantado: bool = False
 
 
-def _visiveis(usuario: Usuario) -> Select:
+def _visiveis(s: Session, usuario: Usuario) -> Select:
+    # Tudo o que as telas leem depois que a sessão fecha: partes com quem assina, e cada assinatura com a pessoa
     consulta = select(Registro).options(
-        joinedload(Registro.vendedor),
-        joinedload(Registro.comprador),
-        joinedload(Registro.corretor),
-        selectinload(Registro.envelopes).selectinload(Envelope.assinaturas),
+        *(
+            joinedload(parte).selectinload(Membro.vinculos).selectinload(Vinculo.usuario)
+            for parte in (Registro.vendedor, Registro.comprador, Registro.corretor)
+        ),
+        joinedload(Registro.autor),
+        selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.usuario),
+        selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.membro),
         selectinload(Registro.envelopes).selectinload(Envelope.documentos),
     )
     if usuario.papel == Papel.OPERADOR:
         return consulta
-    # Membro: o autor vê sempre; as outras partes, só depois que o envelope chegou até elas.
-    # Rascunho descartado nunca aparece para quem não o criou.
-    membro_id = select(Membro.id).where(Membro.usuario_id == usuario.id).scalar_subquery()
+    # Membro: vê os registros do membro em nome de quem está operando. O rascunho, só quem o criou;
+    # as outras partes (e os colegas da mesma empresa), depois que o envelope chegou até elas.
+    membro_id = membros.do_usuario(s, usuario).id
     e_parte = or_(
         Registro.vendedor_id == membro_id, Registro.comprador_id == membro_id, Registro.corretor_id == membro_id
     )
-    return consulta.where(
-        or_(Registro.autor_id == usuario.id, and_(e_parte, Registro.enviado_as_partes_em.is_not(None)))
-    )
+    return consulta.where(e_parte, or_(Registro.autor_id == usuario.id, Registro.enviado_as_partes_em.is_not(None)))
 
 
 def listar(s: Session, usuario: Usuario) -> list[Registro]:
-    return list(s.scalars(_visiveis(usuario).order_by(Registro.atualizado_em.desc())).unique())
+    return list(s.scalars(_visiveis(s, usuario).order_by(Registro.atualizado_em.desc())).unique())
 
 
 def obter(s: Session, usuario: Usuario, registro_id: int) -> Registro:
-    registro = s.scalars(_visiveis(usuario).where(Registro.id == registro_id)).unique().one_or_none()
+    registro = s.scalars(_visiveis(s, usuario).where(Registro.id == registro_id)).unique().one_or_none()
     if registro is None:
         raise NaoEncontrado
     return registro
@@ -99,7 +101,10 @@ def _validar_partes(s: Session, usuario: Usuario, dados: DadosPartes) -> list[st
     selecionaveis = {m.id: m for m in membros.selecionaveis(s)}
     for i in ids:
         if i not in selecionaveis:
-            erros.append('Todas as partes precisam ser membros ativos que já aceitaram os termos da Câmara.')
+            erros.append(
+                'Todas as partes precisam ser membros ativos, com os termos da Câmara aceitos por todos '
+                'os que assinam por elas.'
+            )
             break
     if dados.corretor_id in selecionaveis and not selecionaveis[dados.corretor_id].corretor:
         erros.append('O intermediário escolhido não é corretor.')

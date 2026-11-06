@@ -342,6 +342,7 @@ def criar_senha(token: str):
 
                 if notificar_erros(gravar):
                     app.storage.user['usuario_id'] = resultado['usuario'].id
+                    app.storage.user.pop('membro_id', None)
                     ui.navigate.to(INICIO[resultado['usuario'].papel])
 
             ui.button('Criar senha e entrar', on_click=criar).props('unelevated no-caps').classes('w-full')

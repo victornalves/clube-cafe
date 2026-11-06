@@ -185,10 +185,11 @@ def test_aprovacao_cria_membro_sem_senha_e_o_primeiro_acesso_completa(s, operado
     p = assinada(s)
     aprovar(s, operador, p)
     assert p.situacao == S.APROVADA
-    usuario = p.membro.usuario
+    usuario = p.membro.vinculos[0].usuario
+    assert usuario.cpf == p.documento  # PF: a pessoa é o titular
     assert usuario.senha_hash is None
     assert auth.autenticar(s, usuario.email, 'qualquer') is None  # sem senha, sem sessão (RN-32)
-    assert p.membro.termos_aceitos_em is None  # ainda não pode ser parte de registro
+    assert not p.membro.apto()  # termos pendentes: ainda não pode ser parte de registro
 
     token = usuario.convite_token
     assert emails.da_proposta(s, p.id)[-1].link == f'/acesso/{token}'
@@ -201,6 +202,7 @@ def test_aprovacao_cria_membro_sem_senha_e_o_primeiro_acesso_completa(s, operado
     assert adesao.precisa_assinar_termos(s, usuario)
     adesao.assinar_termos(s, usuario)
     assert not adesao.precisa_assinar_termos(s, usuario)
+    assert p.membro.apto()
 
 
 def test_backoffice_so_para_operador(s):
@@ -235,3 +237,17 @@ def test_caixa_de_emails_so_com_login_demo(s, monkeypatch):
     monkeypatch.setattr(config(), 'login_demo', False)
     with pytest.raises(AcessoNegado):
         emails.caixa(s)
+
+
+def test_aprovacao_reaproveita_a_pessoa_que_ja_age_por_outra_empresa(s, operador):
+    """O mesmo CPF não vira outra pessoa: ganha o vínculo com a empresa nova e entra com a conta que já tem."""
+    ja_membro = fabricas.membro(s)
+    pessoa = ja_membro.usuario
+    p = assinada(
+        s, documento=fabricas.cnpj_valido(987), representante_nome=pessoa.nome, representante_cpf=pessoa.cpf,
+        email='empresa-nova@teste.com',
+    )  # fmt: skip
+    aprovar(s, operador, p)
+    assert [v.usuario for v in p.membro.vinculos] == [pessoa]
+    assert {v.membro for v in pessoa.vinculos} == {ja_membro, p.membro}
+    assert emails.da_proposta(s, p.id)[-1].link == '/login'

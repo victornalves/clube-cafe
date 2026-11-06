@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
 from app.db import sessao
-from app.domain.models import Papel, TipoPessoa, Usuario
+from app.domain.models import Membro, Papel, TipoPessoa, Usuario
 from app.services import adesao, auth, membros
 
 CORES = {
@@ -57,7 +57,11 @@ def usuario_logado() -> Usuario | None:
     if usuario_id is None:
         return None
     with sessao() as s:
-        return auth.buscar(s, usuario_id)
+        usuario = auth.buscar(s, usuario_id)
+    if usuario is not None:
+        # Por quem a pessoa opera nesta sessão; membros.do_usuario confere o vínculo
+        usuario.membro_ativo_id = app.storage.user.get('membro_id')
+    return usuario
 
 
 def pagina(rota: str, papel: Papel, titulo: str):
@@ -115,26 +119,54 @@ def entrar_como(email: str, destino: str | None = None) -> bool:
         ui.notify('Usuário de demonstração não encontrado. Rode scripts.seed ou scripts.demo.', type='warning')
         return False
     app.storage.user['usuario_id'] = usuario.id
+    app.storage.user.pop('membro_id', None)
     ui.navigate.to(destino or INICIO[usuario.papel])
     return True
 
 
-def cargo(usuario: Usuario) -> str:
-    """Como a pessoa aparece no cabeçalho: backoffice, corretor, a empresa que ela representa, ou membro."""
+def operar_por(membro_id: int):
+    """Troca o membro em nome de quem a pessoa opera (empresário de várias empresas)."""
+    app.storage.user['membro_id'] = membro_id
+    ui.navigate.to('/')
+
+
+def _cargo(membro: Membro) -> str:
+    if membro.tipo_pessoa == TipoPessoa.PJ:
+        return membro.nome
+    return 'corretor' if membro.corretor else 'membro'
+
+
+def cargo(usuario: Usuario) -> tuple[str, list[tuple[int, str, bool]]]:
+    """Como a pessoa aparece no cabeçalho (backoffice, corretor, a empresa por quem opera, ou membro) e, para quem
+    age por mais de um membro, as opções de troca: (membro_id, rótulo, é o atual)."""
     if usuario.papel != Papel.MEMBRO:
-        return 'backoffice'
+        return 'backoffice', []
     with sessao() as s:
-        membro = membros.do_usuario(s, usuario)
-        if membro.corretor:
-            return 'corretor'
-        return membro.nome if membro.tipo_pessoa == TipoPessoa.PJ else 'membro'
+        atual = membros.vinculo_ativo(s, usuario)
+        opcoes = [
+            (v.membro_id, f'{v.membro.nome} · {v.funcao.lower()}{"" if v.assina else ", não assina"}', v.id == atual.id)
+            for v in membros.vinculos_do_usuario(s, usuario)
+        ]
+        return _cargo(atual.membro), opcoes if len(opcoes) > 1 else []
+
+
+def _menu_operar(opcoes: list[tuple[int, str, bool]]):
+    with ui.menu():
+        ui.menu_item('Operar por').props('disable')
+        for membro_id, rotulo, atual in opcoes:
+            with (
+                ui.menu_item(on_click=lambda m=membro_id: operar_por(m)),
+                ui.row().classes('items-center no-wrap gap-2'),
+            ):
+                ui.icon('check' if atual else 'none', size='xs').classes('text-primary')
+                ui.label(rotulo).classes('text-weight-bold text-primary' if atual else '')
 
 
 @contextmanager
 def layout(usuario: Usuario):
     ui.colors(**CORES)
     backoffice = usuario.papel != Papel.MEMBRO
-    como = cargo(usuario)
+    como, opcoes = cargo(usuario)
     quem = f'{usuario.nome} ({como})'
     with ui.header().classes('bg-white text-dark shadow-1 q-px-md q-py-sm items-center no-wrap'):
         marca()
@@ -144,13 +176,32 @@ def layout(usuario: Usuario):
         with ui.row().classes('items-center gap-1 gt-xs'):
             for rotulo, destino in MENU[usuario.papel]:
                 ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=primary')
-        saudacao = ui.label(f'Olá, {usuario.nome.split()[0]} ({como})')
+        texto = f'Olá, {usuario.nome.split()[0]} ({como})'
         # O menu do backoffice é largo: a saudação só cabe em tela grande; no resto, fica no menu da conta
-        saudacao.classes(f'text-body2 text-grey-8 q-ml-md ellipsis {"gt-md" if backoffice else "gt-sm"}')
-        saudacao.style('max-width: 320px')
-        saudacao.tooltip(quem)
+        visivel = 'gt-md' if backoffice else 'gt-sm'
+        if opcoes:
+            # Quem age por mais de um membro troca por aqui
+            with (
+                ui.button(texto)
+                .props('flat no-caps color=grey-9 dense icon-right=expand_more')
+                .classes(f'text-body2 q-ml-md {visivel}')
+                .style('max-width: 360px')
+            ):
+                _menu_operar(opcoes)
+        else:
+            saudacao = ui.label(texto)
+            saudacao.classes(f'text-body2 text-grey-8 q-ml-md ellipsis {visivel}').style('max-width: 320px')
+            saudacao.tooltip(quem)
         with ui.button(icon='account_circle').props('flat round color=primary'), ui.menu():
             ui.menu_item(quem).props('disable')
+            if opcoes:
+                ui.separator()
+                ui.menu_item('Operar por').props('disable')
+                for membro_id, rotulo, atual in opcoes:
+                    item = ui.menu_item(rotulo, on_click=lambda m=membro_id: operar_por(m))
+                    if atual:
+                        item.classes('text-weight-bold text-primary')
+                ui.separator()
             for rotulo, destino in MENU[usuario.papel]:
                 ui.menu_item(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).classes('lt-sm')
             if auth.login_demo_ligado():

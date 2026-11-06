@@ -317,7 +317,7 @@ def detalhe(operador: Usuario, proposta_id: int):
             if p.membro:
                 campo(
                     'Membro criado',
-                    f'{p.membro.nome} · termos {"assinados" if p.membro.termos_aceitos_em else "pendentes"}',
+                    f'{p.membro.nome} · termos {"pendentes" if p.membro.termos_pendentes() else "assinados"}',
                 )
 
     with bloco('Conferências automáticas'):

@@ -24,6 +24,7 @@ from app.domain.models import (
     TipoEmail,
     TipoPessoa,
     Usuario,
+    Vinculo,
 )
 from app.services import emails, eventos
 from app.services.erros import ErroDeNegocio, NaoEncontrado, exigir_papel
@@ -153,11 +154,19 @@ def _validar(dados: DadosProposta) -> list[str]:
 
 
 def _membro_ativo_por_documento(s: Session, documento: str) -> Membro | None:
-    return s.scalar(select(Membro).join(Membro.usuario).where(Membro.documento == documento, Usuario.ativo.is_(True)))
+    return s.scalar(select(Membro).where(Membro.documento == documento, Membro.ativo.is_(True)))
 
 
 def _membro_por_email(s: Session, email: str) -> Membro | None:
-    return s.scalar(select(Membro).join(Membro.usuario).where(Usuario.email == email.strip().lower()))
+    """O proponente que já age por algum membro (o primeiro vínculo dele), para mostrar "membro desde"."""
+    return s.scalar(
+        select(Membro)
+        .join(Membro.vinculos)
+        .join(Vinculo.usuario)
+        .where(Usuario.email == email.strip().lower())
+        .order_by(Vinculo.id)
+        .limit(1)
+    )
 
 
 def _anexo(arquivo: Arquivo, tipo: str, signatario: SignatarioProposta | None = None) -> AnexoProposta:
@@ -369,6 +378,8 @@ def obter(s: Session, operador: Usuario, proposta_id: int) -> PropostaAdesao:
     if proposta is None:
         raise NaoEncontrado
     _ = proposta.decidido_por, proposta.membro
+    if proposta.membro:
+        _ = [v.usuario for v in proposta.membro.vinculos]
     return proposta
 
 
@@ -482,41 +493,54 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
     _transicionar(s, proposta, 'aprovar', QuemAdesao.BACKOFFICE,
                   f'Aprovada pelo comitê na {reuniao}, lançado por {operador.nome}. Conta de membro criada',
                   operador)  # fmt: skip
-    emails.enviar(
-        s, TipoEmail.ADESAO_APROVADA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
-        assunto=f'{proposta.numero}: bem-vindo à Câmara do Comércio de Café',
-        corpo='Sua proposta foi aprovada pelo comitê de admissão. Crie a sua senha pelo link abaixo. '
-        'No primeiro acesso, você assina os termos da Câmara; depois disso, já pode registrar contratos.',
-        link=f'/acesso/{membro.usuario.convite_token}', rotulo_link='Criar minha senha',
-    )  # fmt: skip
+    for vinculo in membro.vinculos:
+        pessoa = vinculo.usuario
+        if pessoa.convite_token:
+            acesso, link, rotulo = (
+                'Crie a sua senha pelo link abaixo.',
+                f'/acesso/{pessoa.convite_token}',
+                'Criar minha senha',
+            )
+        else:
+            acesso, link, rotulo = 'Entre com a conta que você já tem na Câmara.', '/login', 'Entrar'
+        emails.enviar(
+            s, TipoEmail.ADESAO_APROVADA, para_nome=pessoa.nome, para_email=pessoa.email, proposta_id=proposta.id,
+            assunto=f'{proposta.numero}: bem-vindo à Câmara do Comércio de Café',
+            corpo=f'A proposta de {proposta.nome} foi aprovada pelo comitê de admissão. {acesso} '
+            'No primeiro acesso, você assina os termos da Câmara; depois disso, já pode registrar contratos.',
+            link=link, rotulo_link=rotulo,
+        )  # fmt: skip
     return proposta
 
 
 def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
-    """RN-32: a conta nasce sem senha e sem sessão; o aprovado define a senha pelo link."""
+    """RN-32: a pessoa nova nasce sem senha e sem sessão e define a senha pelo link. Quem já é pessoa na Câmara
+    (o mesmo CPF agindo por outra empresa) só ganha o vínculo."""
     candidato = proposta.candidato()
-    if s.scalar(select(Usuario).where(Usuario.email == proposta.email)):
-        raise ErroDeNegocio('Já existe um usuário com o e-mail do candidato. Ajuste o cadastro antes de aprovar.')
-    usuario = Usuario(
-        email=proposta.email,
-        nome=candidato.nome,
-        senha_hash=None,
-        papel=Papel.MEMBRO,
-        convite_token=_token(),
-        convite_expira_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
-    )
+    pj = proposta.tipo_pessoa == TipoPessoa.PJ
+    cpf = proposta.representante_cpf if pj else proposta.documento
+    usuario = s.scalar(select(Usuario).where(Usuario.cpf == cpf))
+    if usuario is None:
+        if s.scalar(select(Usuario).where(Usuario.email == proposta.email)):
+            raise ErroDeNegocio('Já existe outra pessoa com o e-mail do candidato. Ajuste o cadastro antes de aprovar.')
+        usuario = Usuario(
+            email=proposta.email,
+            nome=candidato.nome,
+            cpf=cpf,
+            senha_hash=None,
+            papel=Papel.MEMBRO,
+            convite_token=_token(),
+            convite_expira_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
+        )
     membro = Membro(
-        usuario=usuario,
         tipo_pessoa=proposta.tipo_pessoa,
         documento=proposta.documento,
         nome=proposta.nome,
         cidade=proposta.cidade,
         uf=proposta.uf,
         propriedade=proposta.propriedade,
-        representante_nome=proposta.representante_nome,
-        representante_cpf=proposta.representante_cpf,
-        representante_cargo='Representante' if proposta.tipo_pessoa == TipoPessoa.PJ else None,
         corretor=proposta.atuacao == Atuacao.CORRETOR,
+        vinculos=[Vinculo(usuario=usuario, funcao='Representante' if pj else 'Titular', assina=True)],
     )
     s.add(membro)
     s.flush()
@@ -556,26 +580,38 @@ def criar_senha(s: Session, token: str, senha: str, confirmacao: str) -> Usuario
     return usuario
 
 
-def precisa_assinar_termos(s: Session, usuario: Usuario) -> bool:
+def termos_pendentes(s: Session, usuario: Usuario) -> list[Vinculo]:
+    """Os membros (ativos) pelos quais a pessoa assina e ainda não aceitou os termos da Câmara."""
     if usuario.papel != Papel.MEMBRO:
-        return False
-    membro = s.scalar(select(Membro).where(Membro.usuario_id == usuario.id))
-    return membro is not None and membro.termos_aceitos_em is None
+        return []
+    return list(
+        s.scalars(
+            select(Vinculo)
+            .join(Vinculo.membro)
+            .options(selectinload(Vinculo.membro))
+            .where(Vinculo.usuario_id == usuario.id, Vinculo.assina, Vinculo.termos_aceitos_em.is_(None), Membro.ativo)
+            .order_by(Vinculo.id)
+        )
+    )
 
 
-def assinar_termos(s: Session, usuario: Usuario) -> Membro:
+def precisa_assinar_termos(s: Session, usuario: Usuario) -> bool:
+    return bool(termos_pendentes(s, usuario))
+
+
+def assinar_termos(s: Session, usuario: Usuario) -> list[Vinculo]:
+    """Cada pessoa que assina por um membro aceita os termos por ele; numa empresa, todas (decisão de 05/11/2026)."""
     exigir_papel(usuario, Papel.MEMBRO)
-    membro = s.scalar(select(Membro).where(Membro.usuario_id == usuario.id))
-    if membro is None:
-        raise NaoEncontrado
-    if membro.termos_aceitos_em is None:
-        membro.termos_aceitos_em = _agora()
-        membro.termos_versao = VERSAO_TERMOS
+    pendentes = termos_pendentes(s, usuario)
+    for vinculo in pendentes:
+        vinculo.termos_aceitos_em = _agora()
+        vinculo.termos_versao = VERSAO_TERMOS
+        pela = f' por {vinculo.membro.nome}' if vinculo.membro.tipo_pessoa == TipoPessoa.PJ else ''
         eventos.registrar(
-            s, autor=usuario, tipo='termos_assinados', entidade='membro', entidade_id=membro.id,
-            descricao=f'{usuario.nome} assinou os termos da Câmara, versão {VERSAO_TERMOS} (assinatura simulada)',
+            s, autor=usuario, tipo='termos_assinados', entidade='membro', entidade_id=vinculo.membro_id,
+            descricao=f'{usuario.nome} assinou os termos da Câmara{pela}, versão {VERSAO_TERMOS} (assinatura simulada)',
         )  # fmt: skip
-    return membro
+    return pendentes
 
 
 # Anexos: o backoffice vê todos; cada signatário vê os da proposta que recebeu

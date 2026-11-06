@@ -5,7 +5,7 @@ from nicegui import ui
 from app.domain.catalogos import MESES, PRODUTOS
 from app.domain.estados import NOME_INTERNO, VISAO_MEMBRO, Estado
 from app.domain.formatos import formatar_documento, formatar_inteiro, formatar_reais
-from app.domain.models import Membro, Registro
+from app.domain.models import Membro, Registro, TipoPessoa
 from app.services.erros import ErroDeNegocio
 
 COR_VISAO_MEMBRO = {
@@ -79,8 +79,9 @@ def parte(titulo: str, m: Membro | None):
             return
         ui.label(m.nome).classes('text-body1')
         ui.label(f'{formatar_documento(m.documento)} · {m.cidade}/{m.uf}').classes('text-body2 text-grey-8')
-        if m.representante_nome:
-            ui.label(f'Assina: {m.representante_nome}, {(m.representante_cargo or "").lower()}').classes(
+        if m.tipo_pessoa == TipoPessoa.PJ:
+            assinam = ' e '.join(f'{v.usuario.nome}, {v.funcao.lower()}' for v in m.signatarios())
+            ui.label(f'Assina{"m" if len(m.signatarios()) > 1 else ""}: {assinam or "ninguém cadastrado"}').classes(
                 'text-body2 text-grey-8'
             )
 

@@ -3,7 +3,7 @@ from decimal import Decimal
 from itertools import count
 
 from app.domain.formatos import _digito
-from app.domain.models import Membro, Papel, PapelNoRegistro, TipoPessoa, Usuario
+from app.domain.models import Membro, Papel, PapelNoRegistro, TipoPessoa, Usuario, Vinculo
 
 _seq = count(1)
 
@@ -23,21 +23,61 @@ def usuario(s, papel=Papel.MEMBRO, **kwargs) -> Usuario:
     return u
 
 
-def membro(s, *, corretor=False, termos=True, ativo=True) -> Membro:
+def cnpj_valido(n: int) -> str:
+    base = f'{n:08d}0001'
+    pesos = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    d1 = _digito(base, pesos)
+    return base + d1 + _digito(base + d1, [6, *pesos])
+
+
+def pessoa(s, **kwargs) -> Usuario:
     n = next(_seq)
+    u = Usuario(
+        email=f'p{n}@teste.com', nome=f'Pessoa {n}', cpf=cpf_valido(n + 200_000), senha_hash='x', papel=Papel.MEMBRO
+    )
+    for chave, valor in kwargs.items():
+        setattr(u, chave, valor)
+    s.add(u)
+    s.flush()
+    return u
+
+
+def membro(s, *, corretor=False, termos=True, ativo=True, pj=False, assinam=1, operam=0) -> Membro:
+    """Membro com as pessoas dele. Na PF, o titular. Na PJ, `assinam` pessoas que assinam e `operam` que não.
+
+    Atalho dos testes: `m.usuario` é a primeira pessoa que assina, já operando por este membro.
+    """
+    n = next(_seq)
+    assinantes = [pessoa(s) for _ in range(assinam)]
+    operadores = [pessoa(s) for _ in range(operam)]
     m = Membro(
-        usuario=Usuario(email=f'm{n}@teste.com', nome=f'Membro {n}', senha_hash='x', papel=Papel.MEMBRO, ativo=ativo),
-        tipo_pessoa=TipoPessoa.PF,
-        documento=cpf_valido(n + 100_000),
-        nome=f'Membro {n}',
+        tipo_pessoa=TipoPessoa.PJ if pj else TipoPessoa.PF,
+        documento=cnpj_valido(n) if pj else assinantes[0].cpf,
+        nome=f'Empresa {n} Ltda' if pj else assinantes[0].nome,
         cidade='Varginha',
         uf='MG',
         corretor=corretor,
-        termos_aceitos_em=datetime.now(UTC) if termos else None,
-    )
+        ativo=ativo,
+        vinculos=[
+            *(
+                Vinculo(usuario=u, funcao='Sócio' if pj else 'Titular', assina=True,
+                        termos_aceitos_em=datetime.now(UTC) if termos else None)
+                for u in assinantes
+            ),
+            *(Vinculo(usuario=u, funcao='Analista', assina=False) for u in operadores),
+        ],
+    )  # fmt: skip
     s.add(m)
     s.flush()
+    m.usuario = assinantes[0]
+    m.usuario.membro_ativo_id = m.id
     return m
+
+
+def como(usuario: Usuario, m: Membro) -> Usuario:
+    """A pessoa operando por este membro."""
+    usuario.membro_ativo_id = m.id
+    return usuario
 
 
 ANO = date.today().year + 1

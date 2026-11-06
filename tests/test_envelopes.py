@@ -127,7 +127,10 @@ def test_linha_do_tempo_esconde_o_rascunho_da_outra_parte(s, partes):
 def test_selo_diz_de_quem_falta_a_assinatura(s, partes):
     r = rascunho(s, partes, corretor=True)
     gerar(s, partes, r)
-    selo = {quem: lambda quem=quem: envelopes.situacao_para_o_membro(r, partes[quem].id) for quem in partes}
+    selo = {
+        quem: lambda quem=quem: envelopes.situacao_para_o_membro(r, partes[quem].id, partes[quem].usuario.id)
+        for quem in partes
+    }
     assert selo['vendedor']() == 'Aguardando sua assinatura'
 
     envelopes.assinar(s, partes['vendedor'].usuario, r.id)
@@ -189,3 +192,63 @@ def test_emails_do_registro_tem_tipo(s, partes):
         envelopes.assinar(s, partes[quem].usuario, r.id)
     tipos = [e.tipo for e in emails.do_registro(s, r.id)]
     assert tipos == [TipoEmail.REGISTRO_ASSINATURA] * 2 + [TipoEmail.REGISTRO_ASSINADO] * 2
+
+
+def test_empresa_assina_com_todos_os_que_assinam_por_ela(s, partes):
+    """Assinatura conjunta: a empresa só conta como assinada quando todos os signatários dela assinam."""
+    from tests.fabricas import como, membro
+
+    empresa = membro(s, pj=True, assinam=2, operam=1)
+    um, dois, analista = (v.usuario for v in empresa.vinculos)
+    partes['comprador'] = empresa
+    r = rascunho(s, partes)
+    gerar(s, partes, r)
+    envelope = envelopes.atual(r)
+    assert [(a.membro_id, a.usuario_id) for a in envelope.assinaturas if a.membro_id == empresa.id] == [
+        (empresa.id, um.id),
+        (empresa.id, dois.id),
+    ]
+
+    envelopes.assinar(s, partes['vendedor'].usuario, r.id)
+    envelopes.assinar(s, como(um, empresa), r.id)
+    assert r.estado == Estado.AGUARDANDO_ASSINATURAS
+    assert envelopes.situacao_para_o_membro(r, empresa.id, um.id) == 'Aguardando o comprador'
+    assert envelopes.situacao_para_o_membro(r, empresa.id, dois.id) == 'Aguardando sua assinatura'
+    with pytest.raises(ErroDeNegocio, match='Não há assinatura sua'):
+        envelopes.assinar(s, como(analista, empresa), r.id)  # opera, mas não assina
+    envelopes.assinar(s, como(dois, empresa), r.id)
+    assert r.estado == Estado.ASSINADO
+
+
+def test_quem_so_opera_cria_o_registro_e_acompanha_por_email(s, partes):
+    from app.services import emails
+    from tests.fabricas import como, membro
+
+    empresa = membro(s, pj=True, assinam=1, operam=1)
+    _, analista = (v.usuario for v in empresa.vinculos)
+    partes['vendedor'] = empresa
+    empresa.propriedade, empresa.matricula_imovel = 'Fazenda da Empresa', '1.234'
+    partes['vendedor'].usuario = como(analista, empresa)  # o rascunho sai pelo analista
+    r = rascunho(s, partes)
+    assert r.autor_id == analista.id
+    gerar(s, partes, r)
+    para = {e.para_email: e for e in emails.do_registro(s, r.id)}
+    assert analista.email in para and 'Você não assina' in para[analista.email].corpo
+    assert envelopes.situacao_para_o_membro(r, empresa.id, analista.id) == 'Aguardando o vendedor e o comprador'
+
+
+def test_signatario_sem_termos_barra_o_envelope(s, partes):
+    from datetime import UTC, datetime
+
+    from app.domain.models import Vinculo
+    from tests.fabricas import pessoa
+
+    r = rascunho(s, partes)
+    # Depois do rascunho, o comprador ganha mais alguém que assina, ainda sem os termos
+    nova = pessoa(s, nome='Sócia Nova')
+    partes['comprador'].vinculos.append(Vinculo(usuario=nova, funcao='Sócia', assina=True))
+    erros = gerar(s, partes, r)
+    assert any('falta Sócia Nova aceitar os termos' in e for e in erros)
+    assert r.estado == Estado.RASCUNHO
+    partes['comprador'].vinculos[-1].termos_aceitos_em = datetime.now(UTC)
+    assert gerar(s, partes, r) == []

@@ -24,6 +24,7 @@ def _parte(m: Membro | None) -> dict | None:
     if m is None:
         return None
     pj = m.tipo_pessoa == TipoPessoa.PJ
+    signatarios = m.signatarios()
     return {
         'nome': m.nome,
         'pj': pj,
@@ -31,9 +32,10 @@ def _parte(m: Membro | None) -> dict | None:
         'documento_formatado': formatar_documento(m.documento),
         'cidade': m.cidade,
         'uf': m.uf,
-        'email': m.usuario.email,
+        # Sem e-mail próprio da empresa no cadastro: vai o de quem assina primeiro por ela
+        'email': signatarios[0].usuario.email if signatarios else '',
         'numero_cliente': m.id,
-        'representante': f'{m.representante_nome}, {(m.representante_cargo or "").lower()}' if pj else None,
+        'representante': ' e '.join(f'{v.usuario.nome}, {v.funcao.lower()}' for v in signatarios) if pj else None,
         'propriedade': m.propriedade,
         'matricula': m.matricula_imovel,
     }

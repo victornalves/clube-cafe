@@ -8,7 +8,16 @@ from nicegui import app, ui
 
 from app.db import sessao
 from app.domain.estados import Estado
-from app.domain.models import Assinatura, Envelope, PapelNoRegistro, Registro, SituacaoEnvelope, TipoDocumento, Usuario
+from app.domain.models import (
+    Assinatura,
+    Envelope,
+    PapelNoRegistro,
+    Registro,
+    SituacaoEnvelope,
+    TipoDocumento,
+    TipoPessoa,
+    Usuario,
+)
 from app.services import documentos, envelopes, membros, registros
 from app.services.erros import NaoEncontrado
 from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado
@@ -43,7 +52,8 @@ def hora(momento: datetime) -> str:
 
 def _assinatura_label(a: Assinatura) -> str:
     docs = ' e '.join(NOME_DOCUMENTO[t] for t in a.documentos)
-    return f'{a.nome_assinante} · {PAPEL[a.papel]} · assina {docs}'
+    pela = f' pela {a.membro.nome}' if a.membro.tipo_pessoa == TipoPessoa.PJ else ''
+    return f'{a.nome_assinante}{pela} · {PAPEL[a.papel]} · assina {docs}'
 
 
 def documentos_envelope(envelope: Envelope):
@@ -125,7 +135,8 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
     autor = registro.autor_id == usuario.id
 
     if registro.estado == Estado.AGUARDANDO_ASSINATURAS:
-        minha = next((a for a in envelope.pendentes() if a.membro_id == eu_id), None)
+        minha = envelopes.minha_pendente(envelope, eu_id, usuario.id)
+        assino = any(a.membro_id == eu_id and a.usuario_id == usuario.id for a in envelope.assinaturas)
         with bloco('Envelope para assinatura'):
             _contagem(envelope)
             ui.label(
@@ -145,8 +156,12 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
                     ui.button(
                         'Assinar', icon='draw', on_click=lambda: _confirmar_assinatura(usuario, registro, minha)
                     ).props('unelevated no-caps size=lg')
-                else:
+                elif assino:
                     ui.label('Sua parte está feita. Aguardando as outras assinaturas.').classes('text-grey-8')
+                else:
+                    ui.label('Você opera por este membro, mas não assina. Aguardando as assinaturas.').classes(
+                        'text-grey-8'
+                    )
 
     elif registro.estado == Estado.JANELA_EXPIRADA:
         with bloco('A janela de assinatura terminou'):
@@ -217,7 +232,7 @@ def detalhe(usuario: Usuario, registro: Registro):
         ui.label(registro.numero).classes('text-grey-8')
     with ui.row().classes('w-full items-center justify-between'):
         titulo_pagina(f'Contrato {registro.numero}', f'{registro.vendedor.nome} → {registro.comprador.nome}')
-        selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id))
+        selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id, usuario.id))
 
     _painel_envelope(usuario, registro, eu.id)
     _linha_do_tempo(usuario, registro)

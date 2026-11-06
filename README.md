@@ -22,13 +22,17 @@ uv run python -m app.main            # http://localhost:8350
 uv run pytest
 ```
 
+Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por ela assinam cada contrato e os termos.
+
 | Usuário de demonstração | Papel |
 |---|---|
 | `jose@membro.demo` | Membro, produtor PF |
-| `rodrigo@membro.demo` | Membro, comprador PJ (Tostado Brasil) |
+| `rodrigo@membro.demo` | Tostado Brasil (PJ, compradora): procurador, assina |
+| `fernanda@membro.demo` | Tostado Brasil: sócia-administradora, assina junto com Rodrigo |
+| `bruno@membro.demo` | Tostado Brasil: analista, opera sem assinar |
 | `marta@membro.demo` | Membro, produtora PF |
 | `rogerio@membro.demo` | Membro, corretor |
-| `helena@membro.demo` | Membro, Cooperativa Agrária do Sul de Minas (PJ, vendedora) |
+| `helena@membro.demo` | Diretora da Cooperativa Agrária (PJ, vendedora) e produtora PF: troca de membro no cabeçalho |
 | `claudia.ferraz@membro.demo` | Membro, Exportadora Monte Verde (PJ, compradora) |
 | `paulo@membro.demo` | Membro, Café Aurora Exportação (PJ, compradora) |
 | `claudia@backoffice.demo` | Backoffice, operadora |
@@ -49,7 +53,8 @@ uv run pytest
 | PROP-2026-0001 | Proposta pronta para o comitê | Relatório para a reunião, registrar a decisão, e o aprovado cria a senha e assina os termos pela caixa de e-mails |
 | PROP-2026-0002 | Proposta aguardando assinatura | O proponente de fora da Câmara assina pelo link, na caixa de e-mails |
 | PROP-2026-0003 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
-| CRTC-2026-0008 | Aguardando assinaturas | Rogério (corretor) criou, José assinou; Rodrigo e Rogério assinam ao vivo, e o registro segue para a B3 |
+| CRTC-2026-0008 | Rascunho pronto, do comprador | Bruno (Tostado, não assina) gera o envelope; Helena (como produtora) e os dois da Tostado assinam |
+| CRTC-2026-0009 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 
 O código separa `app/domain` e `app/services`, que ficam para a Fase 1, de `app/ui`, que é descartável.
 

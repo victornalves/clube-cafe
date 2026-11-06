@@ -34,9 +34,11 @@ def buscar(s: Session, usuario_id: int) -> Usuario | None:
 # Personas de demonstração (scripts.seed). Só elas entram sem senha, e só com CLUBE_LOGIN_DEMO ligado
 PERSONAS_DEMO = [
     ('jose@membro.demo', 'José', 'Produtor, vende'),
-    ('rodrigo@membro.demo', 'Rodrigo', 'Tostado Brasil, compra'),
+    ('rodrigo@membro.demo', 'Rodrigo', 'Tostado, procurador, assina'),
+    ('fernanda@membro.demo', 'Fernanda', 'Tostado, sócia, assina junto'),
+    ('bruno@membro.demo', 'Bruno', 'Tostado, opera sem assinar'),
     ('rogerio@membro.demo', 'Rogério', 'Corretor'),
-    ('helena@membro.demo', 'Helena', 'Cooperativa, vende'),
+    ('helena@membro.demo', 'Helena', 'Cooperativa e produtora'),
     ('claudia.ferraz@membro.demo', 'Cláudia F.', 'Monte Verde, compra'),
     ('paulo@membro.demo', 'Paulo', 'Café Aurora, compra'),
     ('marta@membro.demo', 'Marta', 'Produtora sem matrícula'),

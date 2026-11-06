@@ -24,6 +24,7 @@ def login():
             ui.notify('E-mail ou senha incorretos.', type='negative')
             return
         app.storage.user['usuario_id'] = usuario.id
+        app.storage.user.pop('membro_id', None)
         ui.navigate.to(INICIO[usuario.papel])
 
     with ui.column().classes('items-center justify-center w-full max-w-3xl mx-auto q-px-md q-py-xl min-h-screen'):

@@ -1,10 +1,13 @@
+"""Cadastro de membros pelo backoffice: o membro (PF ou PJ) e as pessoas que agem por ele."""
+
 from nicegui import ui
 
 from app.db import sessao
 from app.domain.formatos import formatar_documento
 from app.domain.models import Membro, Papel, TipoPessoa, Usuario
 from app.services import membros
-from app.services.membros import DadosMembro
+from app.services.erros import NaoEncontrado
+from app.services.membros import TITULAR, DadosMembro, DadosPessoa
 from app.ui.componentes import notificar_erros
 from app.ui.tema import pagina, titulo_pagina
 
@@ -12,164 +15,227 @@ COLUNAS = [
     {'name': 'nome', 'label': 'Nome ou razão social', 'field': 'nome', 'align': 'left', 'sortable': True},
     {'name': 'documento', 'label': 'CPF/CNPJ', 'field': 'documento', 'align': 'left'},
     {'name': 'local', 'label': 'Cidade', 'field': 'local', 'align': 'left', 'sortable': True},
-    {'name': 'email', 'label': 'E-mail de acesso', 'field': 'email', 'align': 'left'},
+    {'name': 'pessoas', 'label': 'Pessoas', 'field': 'pessoas', 'align': 'left'},
     {'name': 'perfil', 'label': 'Perfil', 'field': 'perfil', 'align': 'left'},
     {'name': 'situacao', 'label': 'Situação', 'field': 'situacao', 'align': 'left', 'sortable': True},
 ]
 
 
+def _situacao(m: Membro) -> str:
+    if not m.ativo:
+        return 'Desativado'
+    if not m.signatarios():
+        return 'Sem quem assine'
+    if pendentes := m.termos_pendentes():
+        return 'Termos pendentes: ' + ', '.join(v.usuario.nome.split()[0] for v in pendentes)
+    return 'Ativo'
+
+
 def _linha(m: Membro) -> dict:
-    if not m.usuario.ativo:
-        situacao = 'Desativado'
-    elif m.termos_aceitos_em is None:
-        situacao = 'Aguardando aceite dos termos'
-    else:
-        situacao = 'Ativo'
+    assinam = len(m.signatarios())
+    operam = len(m.vinculos) - assinam
+    pessoas = f'{assinam} assina{"m" if assinam != 1 else ""}' + (f', {operam} só opera' if operam else '')
+    if m.tipo_pessoa == TipoPessoa.PF and len(m.vinculos) == 1:
+        pessoas = m.vinculos[0].usuario.email
     return {
         'id': m.id,
         'nome': m.nome,
         'documento': formatar_documento(m.documento),
         'local': f'{m.cidade}/{m.uf}',
-        'email': m.usuario.email,
-        'perfil': 'Corretor'
-        if m.corretor
-        else ('Pessoa jurídica' if m.tipo_pessoa == TipoPessoa.PJ else 'Pessoa física'),
-        'situacao': situacao,
+        'pessoas': pessoas,
+        'perfil': ('Corretor · ' if m.corretor else '') + ('PJ' if m.tipo_pessoa == TipoPessoa.PJ else 'PF'),
+        'situacao': _situacao(m),
     }
 
 
 @pagina('/backoffice/membros', Papel.OPERADOR, 'Membros')
 def tela_membros(operador: Usuario):
-    def carregar() -> list[dict]:
-        with sessao() as s:
-            return [_linha(m) for m in membros.listar(s, operador)]
-
-    def recarregar():
-        tabela.rows = carregar()
+    with sessao() as s:
+        linhas = [_linha(m) for m in membros.listar(s, operador)]
 
     with ui.row().classes('w-full items-end justify-between'):
         titulo_pagina(
             'Membros',
-            'Cadastro direto pelo backoffice, enquanto a proposta de adesão não faz parte do MVP.',
+            'O membro é a parte do contrato (PF ou PJ). Numa empresa, todos os que assinam por ela assinam cada '
+            'contrato e os termos da Câmara.',
         )
-        ui.button('Cadastrar membro', icon='person_add', on_click=lambda: formulario(operador, None, recarregar)).props(
-            'unelevated no-caps'
-        )
+        ui.button(
+            'Cadastrar membro', icon='person_add', on_click=lambda: ui.navigate.to('/backoffice/membros/novo')
+        ).props('unelevated no-caps')
 
     busca = ui.input(placeholder='Buscar por nome, documento, cidade ou e-mail').props('outlined dense clearable')
     busca.classes('w-full sm:w-96')
-    tabela = ui.table(columns=COLUNAS, rows=carregar(), row_key='id', pagination=20).classes('w-full')
+    tabela = ui.table(columns=COLUNAS, rows=linhas, row_key='id', pagination=20).classes('w-full cursor-pointer')
     tabela.props('flat bordered')
     tabela.bind_filter_from(busca, 'value')
-    tabela.on('rowClick', lambda e: formulario(operador, e.args[1]['id'], recarregar))
-    ui.label('Clique em um membro para editar.').classes('text-caption text-grey-7')
+    tabela.on('rowClick', lambda e: ui.navigate.to(f'/backoffice/membros/{e.args[1]["id"]}'))
+    ui.label('Clique em um membro para ver e editar as pessoas.').classes('text-caption text-grey-7')
 
 
-def formulario(operador: Usuario, membro_id: int | None, ao_salvar):
+@pagina('/backoffice/membros/novo', Papel.OPERADOR, 'Cadastrar membro')
+def novo_membro(operador: Usuario):
+    formulario(operador, None)
+
+
+@pagina('/backoffice/membros/{membro_id}', Papel.OPERADOR, 'Membro')
+def editar_membro(operador: Usuario, membro_id: int):
+    formulario(operador, membro_id)
+
+
+def _pessoa(v=None, assina=True) -> dict:
+    if v is None:
+        return {'nome': '', 'cpf': '', 'email': '', 'funcao': '', 'assina': assina, 'existente': False, 'termos': None}
+    return {
+        'nome': v.usuario.nome,
+        'cpf': formatar_documento(v.usuario.cpf or ''),
+        'email': v.usuario.email,
+        'funcao': v.funcao,
+        'assina': v.assina,
+        'existente': True,
+        'termos': v.termos_aceitos_em,
+    }
+
+
+def formulario(operador: Usuario, membro_id: int | None):
     novo = membro_id is None
-    if novo:
-        m = None
-        atual = {'tipo_pessoa': TipoPessoa.PF, 'corretor': False, 'termos_aceitos': False, 'ativo': True}
-    else:
-        with sessao() as s:
-            m = membros.obter(s, operador, membro_id)
-            atual = {
-                'tipo_pessoa': m.tipo_pessoa,
-                'documento': formatar_documento(m.documento),
-                'nome': m.nome,
-                'nome_usuario': m.usuario.nome,
-                'email': m.usuario.email,
-                'cidade': m.cidade,
-                'uf': m.uf,
-                'propriedade': m.propriedade,
-                'matricula_imovel': m.matricula_imovel,
-                'representante_nome': m.representante_nome,
-                'representante_cpf': formatar_documento(m.representante_cpf or ''),
-                'representante_cargo': m.representante_cargo,
-                'corretor': m.corretor,
-                'termos_aceitos': m.termos_aceitos_em is not None,
-                'ativo': m.usuario.ativo,
-            }
-
-    with ui.dialog() as dialogo, ui.card().classes('w-full max-w-2xl'):
-        ui.label('Cadastrar membro' if novo else f'Editar · {m.nome}').classes('text-h6')
-
-        tipo = ui.toggle({TipoPessoa.PF: 'Pessoa física', TipoPessoa.PJ: 'Pessoa jurídica'}, value=atual['tipo_pessoa'])
-        tipo.props('no-caps unelevated toggle-color=primary')
-
-        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-x-4 w-full'):
-            documento = ui.input('CPF ou CNPJ', value=atual.get('documento'))
-            nome = ui.input('Nome ou razão social', value=atual.get('nome'))
-            cidade = ui.input('Cidade', value=atual.get('cidade'))
-            uf = ui.input('UF', value=atual.get('uf')).props('maxlength=2')
-            propriedade = ui.input('Propriedade (produtor)', value=atual.get('propriedade'))
-            matricula = ui.input('Matrícula do imóvel', value=atual.get('matricula_imovel'))
-
-        with ui.column().classes('w-full gap-0') as bloco_pj:
-            ui.label('Quem assina pela empresa').classes('text-subtitle2 q-mt-sm')
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-x-4 w-full'):
-                rep_nome = ui.input('Nome', value=atual.get('representante_nome'))
-                rep_cpf = ui.input('CPF', value=atual.get('representante_cpf'))
-                rep_cargo = ui.input('Cargo', value=atual.get('representante_cargo'))
-        bloco_pj.bind_visibility_from(tipo, 'value', backward=lambda v: v == TipoPessoa.PJ)
-
-        ui.label('Acesso à plataforma').classes('text-subtitle2 q-mt-sm')
-        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-x-4 w-full'):
-            nome_usuario = ui.input('Nome de quem acessa', value=atual.get('nome_usuario'))
-            email = ui.input('E-mail', value=atual.get('email'))
-            senha = ui.input('Senha inicial', password=True) if novo else None
-
-        corretor = ui.checkbox('É corretor (pode intermediar registros)', value=atual['corretor'])
-        termos = ui.checkbox('Aceitou os termos da Câmara', value=atual['termos_aceitos'])
-        ui.label(
-            'Até o fluxo de termos existir, o backoffice marca o aceite. Sem ele, o membro não pode ser escolhido como parte.'
-        ).classes('text-caption text-grey-7')
-
-        def dados() -> DadosMembro:
-            return DadosMembro(
-                email=email.value or '',
-                nome_usuario=nome_usuario.value or '',
-                tipo_pessoa=tipo.value,
-                documento=documento.value or '',
-                nome=nome.value or '',
-                cidade=cidade.value or '',
-                uf=uf.value or '',
-                propriedade=propriedade.value,
-                matricula_imovel=matricula.value,
-                representante_nome=rep_nome.value,
-                representante_cpf=rep_cpf.value,
-                representante_cargo=rep_cargo.value,
-                corretor=corretor.value,
-                termos_aceitos=termos.value,
-            )
-
-        def salvar():
-            def gravar():
-                with sessao() as s:
-                    if novo:
-                        membros.criar(s, operador, dados(), senha.value or '')
-                    else:
-                        membros.editar(s, operador, membro_id, dados())
-
-            if notificar_erros(gravar):
-                ui.notify('Membro salvo.', type='positive')
-                dialogo.close()
-                ao_salvar()
-
-        def alternar_ativo():
+    m = None
+    if not novo:
+        try:
             with sessao() as s:
-                membros.alterar_ativo(s, operador, membro_id, not atual['ativo'])
-            ui.notify('Acesso desativado.' if atual['ativo'] else 'Acesso reativado.')
-            dialogo.close()
-            ao_salvar()
+                m = membros.obter(s, operador, membro_id)
+        except NaoEncontrado:
+            titulo_pagina('Membro não encontrado')
+            return
 
-        with ui.row().classes('w-full justify-between q-mt-md'):
-            if not novo:
-                ui.button('Desativar acesso' if atual['ativo'] else 'Reativar acesso', on_click=alternar_ativo).props(
-                    'flat no-caps color=negative' if atual['ativo'] else 'flat no-caps'
+    pf = m is None or m.tipo_pessoa == TipoPessoa.PF
+    titular = next((v for v in m.vinculos if v.funcao == TITULAR), None) if m else None
+    # Na PF, o titular tem campo próprio (o e-mail); a lista guarda as outras pessoas, que só operam
+    pessoas = [_pessoa(v) for v in (m.vinculos if m else []) if v is not titular]
+
+    with ui.row().classes('w-full items-center gap-2'):
+        ui.link('Membros', '/backoffice/membros').classes('text-primary')
+        ui.label('›').classes('text-grey-6')
+        ui.label('Novo' if novo else m.nome).classes('text-grey-8')
+    titulo_pagina('Cadastrar membro' if novo else m.nome, None if novo else _situacao(m))
+
+    with ui.card().classes('w-full'):
+        tipo = ui.toggle(
+            {TipoPessoa.PF: 'Pessoa física', TipoPessoa.PJ: 'Pessoa jurídica'},
+            value=TipoPessoa.PF if pf else TipoPessoa.PJ,
+        ).props('no-caps unelevated toggle-color=primary')
+        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
+            documento = ui.input('CPF ou CNPJ', value=formatar_documento(m.documento) if m else '')
+            nome = ui.input('Nome ou razão social', value=m.nome if m else '')
+            cidade = ui.input('Cidade', value=m.cidade if m else '')
+            uf = ui.input('UF', value=m.uf if m else '').props('maxlength=2')
+            propriedade = ui.input('Propriedade (produtor)', value=(m.propriedade if m else '') or '')
+            matricula = ui.input('Matrícula do imóvel', value=(m.matricula_imovel if m else '') or '')
+        corretor = ui.checkbox('É corretor ou corretora (pode intermediar registros)', value=m.corretor if m else False)
+
+    with ui.card().classes('w-full') as bloco_titular:
+        ui.label('Acesso do titular').classes('text-subtitle1 text-weight-medium text-primary')
+        ui.label('Na pessoa física, o titular assina com o próprio CPF (e-CPF).').classes('text-caption text-grey-7')
+        email_titular = ui.input('E-mail', value=titular.usuario.email if titular else '').classes('w-full sm:w-96')
+        if titular:
+            email_titular.props('readonly').tooltip('O e-mail é da pessoa, que pode agir por outros membros.')
+            ui.label('Termos aceitos' if titular.termos_aceitos_em else 'Termos ainda não aceitos').classes(
+                'text-caption text-grey-7'
+            )
+    bloco_titular.bind_visibility_from(tipo, 'value', backward=lambda v: v == TipoPessoa.PF)
+
+    with ui.card().classes('w-full gap-2'):
+        with ui.row().classes('w-full items-center justify-between'):
+            ui.label('Pessoas').classes('text-subtitle1 text-weight-medium text-primary')
+            ui.button('Adicionar pessoa', icon='person_add', on_click=lambda: (pessoas.append(_pessoa(assina=not e_pf())),
+                      lista.refresh())).props('flat no-caps color=primary')  # fmt: skip
+        explicacao = ui.label().classes('text-caption text-grey-7')
+
+        def e_pf() -> bool:
+            return tipo.value == TipoPessoa.PF
+
+        @ui.refreshable
+        def lista():
+            explicacao.text = (
+                'Outras pessoas que operam pelo titular (criam e acompanham registros), sem assinar.'
+                if e_pf()
+                else 'Todos os que assinam pela empresa assinam cada contrato e os termos da Câmara. Quem não assina '
+                'só opera. A pessoa é a mesma em todas as empresas: o CPF já cadastrado é reaproveitado.'
+            )
+            if not pessoas:
+                ui.label('Nenhuma pessoa.').classes('text-body2 text-grey-6')
+            for p in pessoas:
+                with ui.card().classes('w-full q-pa-sm').props('flat bordered'):
+                    with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-4 gap-x-4 gap-y-1 w-full'):
+                        for campo, rotulo in (('nome', 'Nome'), ('cpf', 'CPF'), ('email', 'E-mail')):
+                            entrada = ui.input(rotulo).bind_value(p, campo)
+                            if p['existente']:
+                                entrada.props('readonly')
+                        ui.input('Função', placeholder='Sócio, diretor, procurador...').bind_value(p, 'funcao')
+                    with ui.row().classes('w-full items-center'):
+                        if e_pf():
+                            p['assina'] = False
+                            ui.label('Opera, não assina').classes('text-caption text-grey-7')
+                        else:
+                            ui.switch('Assina pela empresa').bind_value(p, 'assina')
+                        if p['existente'] and p['assina']:
+                            ui.label('· termos aceitos' if p['termos'] else '· termos pendentes').classes(
+                                'text-caption text-grey-7'
+                            )
+                        ui.space()
+                        ui.button(
+                            'Remover', icon='delete', on_click=lambda p=p: (pessoas.remove(p), lista.refresh())
+                        ).props('flat dense no-caps color=negative')
+
+        lista()
+        tipo.on_value_change(lambda: lista.refresh())
+
+    def dados() -> DadosMembro:
+        outras = [
+            DadosPessoa(p['nome'] or '', p['cpf'] or '', p['email'] or '', p['funcao'] or '', bool(p['assina']))
+            for p in pessoas
+        ]
+        if e_pf():
+            nome_titular = titular.usuario.nome if titular else (nome.value or '')
+            outras = [
+                DadosPessoa(nome_titular, documento.value or '', email_titular.value or '', TITULAR, True),
+                *outras,
+            ]
+        return DadosMembro(
+            tipo_pessoa=tipo.value,
+            documento=documento.value or '',
+            nome=nome.value or '',
+            cidade=cidade.value or '',
+            uf=uf.value or '',
+            propriedade=propriedade.value or None,
+            matricula_imovel=matricula.value or None,
+            corretor=corretor.value,
+            pessoas=outras,
+        )
+
+    def salvar():
+        salvo = {}
+
+        def gravar():
+            with sessao() as s:
+                membro = (
+                    membros.criar(s, operador, dados()) if novo else membros.editar(s, operador, membro_id, dados())
                 )
-            ui.space()
-            ui.button('Cancelar', on_click=dialogo.close).props('flat no-caps')
-            ui.button('Salvar', on_click=salvar).props('unelevated no-caps')
+                salvo['id'] = membro.id
 
-    dialogo.open()
+        if notificar_erros(gravar):
+            ui.notify('Membro salvo. Quem é novo recebeu o e-mail para criar a senha.', type='positive')
+            ui.navigate.to(f'/backoffice/membros/{salvo["id"]}')
+
+    def alternar_ativo():
+        with sessao() as s:
+            membros.alterar_ativo(s, operador, membro_id, not m.ativo)
+        ui.navigate.reload()
+
+    with ui.row().classes('w-full items-center'):
+        if not novo:
+            ui.button('Desativar membro' if m.ativo else 'Reativar membro', on_click=alternar_ativo).props(
+                'flat no-caps color=negative' if m.ativo else 'flat no-caps'
+            )
+        ui.space()
+        ui.button('Voltar', on_click=lambda: ui.navigate.to('/backoffice/membros')).props('flat no-caps')
+        ui.button('Salvar', icon='save', on_click=salvar).props('unelevated no-caps')

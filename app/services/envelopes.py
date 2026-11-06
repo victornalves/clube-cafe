@@ -36,35 +36,58 @@ def atual(registro: Registro) -> Envelope | None:
     return registro.envelopes[-1] if registro.envelopes else None
 
 
-def situacao_para_o_membro(registro: Registro, membro_id: int) -> str:
-    """O selo do registro visto por uma das partes: diz de quem falta a assinatura (camada 1, personalizada)."""
+def minha_pendente(envelope: Envelope | None, membro_id: int, usuario_id: int) -> Assinatura | None:
+    """A assinatura que esta pessoa ainda deve, assinando por este membro."""
+    if envelope is None:
+        return None
+    return next((a for a in envelope.pendentes() if a.membro_id == membro_id and a.usuario_id == usuario_id), None)
+
+
+def situacao_para_o_membro(registro: Registro, membro_id: int, usuario_id: int) -> str:
+    """O selo do registro visto por quem opera por uma das partes: diz de quem falta a assinatura."""
     visao = VISAO_MEMBRO[registro.estado]
     envelope = atual(registro)
     if registro.estado != Estado.AGUARDANDO_ASSINATURAS or envelope is None:
         return visao
-    pendentes = envelope.pendentes()
-    if any(a.membro_id == membro_id for a in pendentes):
+    if minha_pendente(envelope, membro_id, usuario_id):
         return 'Aguardando sua assinatura'
-    nomes = [f'o {a.papel.value}' for a in pendentes]
+    # Por parte, não por pessoa: numa empresa com 2 signatários, falta "o comprador" até os dois assinarem
+    nomes = list(dict.fromkeys(f'o {a.papel.value}' for a in envelope.pendentes()))
     if not nomes:
         return visao
     lista = f'{", ".join(nomes[:-1])} e {nomes[-1]}' if len(nomes) > 1 else nomes[0]
     return f'Aguardando {lista}'
 
 
-def _assinatura(m: Membro, papel: PapelNoRegistro) -> Assinatura:
-    nome = m.representante_nome if m.tipo_pessoa == TipoPessoa.PJ and m.representante_nome else m.nome
-    return Assinatura(membro_id=m.id, papel=papel, nome_assinante=nome)
+def _partes(registro: Registro) -> list[tuple[Membro, PapelNoRegistro]]:
+    partes = [(registro.vendedor, PapelNoRegistro.VENDEDOR), (registro.comprador, PapelNoRegistro.COMPRADOR)]
+    if registro.corretor:
+        partes.append((registro.corretor, PapelNoRegistro.CORRETOR))
+    return partes
+
+
+def partes_inaptas(registro: Registro) -> list[str]:
+    """Quem não pode assinar agora: membro desativado, sem quem assine, ou com termos pendentes."""
+    erros = []
+    for m, _ in _partes(registro):
+        if not m.ativo:
+            erros.append(f'{m.nome} está desativado na Câmara.')
+        elif not m.signatarios():
+            erros.append(f'{m.nome} não tem ninguém cadastrado para assinar.')
+        elif pendentes := m.termos_pendentes():
+            nomes = ', '.join(v.usuario.nome for v in pendentes)
+            erros.append(f'{m.nome}: falta {nomes} aceitar os termos da Câmara.')
+    return erros
 
 
 def _abrir(s: Session, registro: Registro, agora: datetime) -> Envelope:
     versao = len(registro.envelopes) + 1
+    # Todos os que assinam por cada parte assinam o envelope (assinatura conjunta, decisão de 05/11/2026)
     signatarios = [
-        _assinatura(registro.vendedor, PapelNoRegistro.VENDEDOR),
-        _assinatura(registro.comprador, PapelNoRegistro.COMPRADOR),
+        Assinatura(membro_id=m.id, usuario_id=v.usuario_id, papel=papel, nome_assinante=v.usuario.nome)
+        for m, papel in _partes(registro)
+        for v in m.signatarios()
     ]
-    if registro.corretor:
-        signatarios.append(_assinatura(registro.corretor, PapelNoRegistro.CORRETOR))
     envelope = Envelope(
         versao=versao,
         aberto_em=agora,
@@ -91,7 +114,7 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
 
     transicionar(s, registro, 'gerar_envelope', Quem.AUTOR, autor=usuario, descricao=f'{usuario.nome} pediu o envelope')
     dominios = set(s.execute(select(DominioB3.tipo, DominioB3.codigo).where(DominioB3.ativo)).all())
-    if erros := prevalidar(registro, dominios, date.today()):
+    if erros := partes_inaptas(registro) + prevalidar(registro, dominios, date.today()):
         transicionar(
             s, registro, 'prevalidacao_falhou', Quem.SISTEMA, autor=None,
             descricao='A pré-validação encontrou problemas e o registro voltou para rascunho', dados={'erros': erros},
@@ -118,9 +141,9 @@ def assinar(s: Session, usuario: Usuario, registro_id: int) -> Registro:
         raise ErroDeNegocio('A janela de assinatura terminou. Quem criou o registro pode reabrir.')
 
     eu = membros.do_usuario(s, usuario)
-    assinatura = next((a for a in envelope.pendentes() if a.membro_id == eu.id), None)
+    assinatura = minha_pendente(envelope, eu.id, usuario.id)
     if assinatura is None:
-        raise ErroDeNegocio('Não há assinatura sua pendente neste envelope.')
+        raise ErroDeNegocio(f'Não há assinatura sua pendente neste envelope, por {eu.nome}.')
     assinatura.assinado_em = agora
     pela = f' pela {eu.nome}' if eu.tipo_pessoa == TipoPessoa.PJ else ''
     documentos_assinados = {d.tipo.value: d.sha256 for d in envelope.documentos if d.tipo in assinatura.documentos}
@@ -167,6 +190,8 @@ def cancelar_envelope(s: Session, usuario: Usuario, registro_id: int) -> Registr
 def reabrir_janela(s: Session, usuario: Usuario, registro_id: int) -> Registro:
     """Nova janela com envelope novo: documentos gerados de novo e todas as assinaturas recomeçam."""
     registro = _do_autor(s, usuario, registro_id, Estado.JANELA_EXPIRADA)
+    if erros := partes_inaptas(registro):
+        raise ErroDeNegocio(' '.join(erros))
     envelope = _abrir(s, registro, _agora())
     transicionar(
         s, registro, 'reabrir_janela', Quem.AUTOR, autor=usuario,

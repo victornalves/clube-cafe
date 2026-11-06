@@ -25,29 +25,35 @@ class TipoPessoa(enum.StrEnum):
 
 
 class Usuario(Base):
+    """A pessoa: faz login e assina (sempre com e-CPF). Age por um ou mais membros, pelos vínculos."""
+
     __tablename__ = 'usuario'
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     nome: Mapped[str] = mapped_column(String(200))
-    senha_hash: Mapped[str | None] = mapped_column(String(200))  # None até o aprovado criar a senha
+    cpf: Mapped[str | None] = mapped_column(String(11), unique=True)  # None só no backoffice
+    senha_hash: Mapped[str | None] = mapped_column(String(200))  # None até a pessoa criar a senha
     papel: Mapped[Papel] = mapped_column(Enum(Papel, native_enum=False, length=20))
     ativo: Mapped[bool] = mapped_column(default=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # Link de primeiro acesso do membro aprovado (RN-32, RN-33)
+    # Link de primeiro acesso (RN-32, RN-33)
     convite_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     convite_expira_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    membro: Mapped['Membro | None'] = relationship(back_populates='usuario')
+    vinculos: Mapped[list['Vinculo']] = relationship(back_populates='usuario', order_by='Vinculo.id')
+
+    # Em nome de qual membro a pessoa está operando nesta sessão. Não é coluna: a camada de tela preenche a partir
+    # da sessão do navegador, e membros.do_usuario confere que o vínculo existe.
+    membro_ativo_id = None
 
 
 class Membro(Base):
-    """Quem pode ser parte de um registro. Cadastrado pelo backoffice enquanto a proposta de adesão está fora do MVP."""
+    """A parte de um registro: pessoa física ou jurídica. Quem age por ela está nos vínculos."""
 
     __tablename__ = 'membro'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'), unique=True)
     tipo_pessoa: Mapped[TipoPessoa] = mapped_column(Enum(TipoPessoa, native_enum=False, length=2))
     documento: Mapped[str] = mapped_column(String(14), unique=True)  # CPF ou CNPJ, só dígitos
     nome: Mapped[str] = mapped_column(String(200))  # nome ou razão social
@@ -55,17 +61,48 @@ class Membro(Base):
     uf: Mapped[str] = mapped_column(String(2))
     propriedade: Mapped[str | None] = mapped_column(String(200))
     matricula_imovel: Mapped[str | None] = mapped_column(String(200))
-    # Pessoa jurídica: quem assina pela empresa
-    representante_nome: Mapped[str | None] = mapped_column(String(200))
-    representante_cpf: Mapped[str | None] = mapped_column(String(11))
-    representante_cargo: Mapped[str | None] = mapped_column(String(100))
     corretor: Mapped[bool] = mapped_column(default=False)
-    # Flag marcada pelo backoffice até o fluxo de termos existir (pendência 1.43)
-    termos_aceitos_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    termos_versao: Mapped[str | None] = mapped_column(String(20))
+    ativo: Mapped[bool] = mapped_column(default=True)
     membro_desde: Mapped[date] = mapped_column(Date, server_default=func.current_date())
 
-    usuario: Mapped[Usuario] = relationship(back_populates='membro')
+    vinculos: Mapped[list['Vinculo']] = relationship(
+        back_populates='membro', order_by='Vinculo.id', cascade='all, delete-orphan'
+    )
+
+    def signatarios(self) -> list['Vinculo']:
+        """Todos os que assinam pelo membro. Numa empresa, todos assinam cada envelope (assinatura conjunta)."""
+        return [v for v in self.vinculos if v.assina and v.usuario.ativo]
+
+    def termos_pendentes(self) -> list['Vinculo']:
+        return [v for v in self.signatarios() if v.termos_aceitos_em is None]
+
+    def apto(self) -> bool:
+        """Pode ser parte de registro: ativo, com quem assine, e todos os que assinam aceitaram os termos."""
+        return self.ativo and bool(self.signatarios()) and not self.termos_pendentes()
+
+
+class Vinculo(Base):
+    """Uma pessoa agindo por um membro: o titular da PF, ou sócio, diretor, procurador ou funcionário da PJ.
+
+    Quem não assina opera (cria e acompanha registros), mas não assina envelopes nem os termos. Poderes por procuração
+    e validade ficam para depois (decisão de 05/11/2026).
+    """
+
+    __tablename__ = 'vinculo'
+    __table_args__ = (UniqueConstraint('usuario_id', 'membro_id'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    funcao: Mapped[str] = mapped_column(String(100))  # Titular, Sócio-administrador, Procurador, Analista...
+    assina: Mapped[bool] = mapped_column(default=True)
+    # Cada pessoa que assina pelo membro assina os termos da Câmara (RN-114)
+    termos_aceitos_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    termos_versao: Mapped[str | None] = mapped_column(String(20))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    usuario: Mapped[Usuario] = relationship(back_populates='vinculos')
+    membro: Mapped[Membro] = relationship(back_populates='vinculos')
 
 
 class Evento(Base):
@@ -196,18 +233,22 @@ class Documento(Base):
 
 
 class Assinatura(Base):
+    """Uma pessoa assinando por uma parte. Empresa com 2 signatários tem 2 linhas no envelope."""
+
     __tablename__ = 'assinatura'
-    __table_args__ = (UniqueConstraint('envelope_id', 'membro_id'),)
+    __table_args__ = (UniqueConstraint('envelope_id', 'membro_id', 'usuario_id'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     envelope_id: Mapped[int] = mapped_column(ForeignKey('envelope.id'))
     membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))  # a pessoa que assina, com e-CPF
     papel: Mapped[PapelNoRegistro] = mapped_column(Enum(PapelNoRegistro, native_enum=False, length=20))
-    nome_assinante: Mapped[str] = mapped_column(String(200))  # na PJ, quem assina pela empresa
+    nome_assinante: Mapped[str] = mapped_column(String(200))  # cópia do nome no momento do envelope
     assinado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     envelope: Mapped[Envelope] = relationship(back_populates='assinaturas')
     membro: Mapped[Membro] = relationship()
+    usuario: Mapped[Usuario] = relationship()
 
     @property
     def documentos(self) -> list[TipoDocumento]:
@@ -387,6 +428,8 @@ class TipoEmail(enum.StrEnum):
     REGISTRO_ASSINATURA = 'registro_assinatura'
     REGISTRO_ASSINADO = 'registro_assinado'
     REGISTRO_B3 = 'registro_b3'
+    CADASTRO_CONVITE = 'cadastro_convite'
+    CADASTRO_VINCULO = 'cadastro_vinculo'
 
 
 class EmailSimulado(Base):

@@ -385,3 +385,24 @@ Feito em 05/11/2026, com as decisões 1 a 9 acima aceitas. Acréscimos durante a
 
 - **Selo do registro por parte**: "Aguardando sua assinatura" ou "Aguardando o comprador e o corretor", em vez de "Aguardando assinaturas" para todos. O membro vê "Assinado" no lugar de "Em processamento" entre a última assinatura e a confirmação da B3.
 - **E-mails do registro** (simulados, na mesma caixa): pedido de assinatura ao gerar o envelope e ao reabrir a janela, aviso de assinado por todas as partes e aviso de registrado na B3. Vão para todas as partes, inclusive quem criou. Não há e-mail a cada assinatura intermediária. Na caixa, o link do registro entra como o destinatário (só para as personas de demonstração) e abre o detalhe; a caixa ganhou filtro por destinatário e por tipo (o tipo é gravado com o e-mail).
+
+### Pessoas e membros (05/11/2026)
+
+Decisões de Victor, com as respostas que ele já tinha do cliente:
+
+1. **Assinatura conjunta.** Todos os que assinam por uma empresa assinam cada envelope dela, mesmo quem não participou da negociação.
+2. **Sem procuração por enquanto.** Poderes, documento que os comprova e validade ficam para um ajuste futuro.
+3. **Quem opera sem assinar** existe: cria e acompanha registros, recebe os e-mails, não assina envelopes nem termos.
+4. **Sempre e-CPF.** A assinatura é da pessoa, mesmo quando é pela empresa.
+5. **Corretor pode ser PJ** (corretora).
+6. **Termos por pessoa.** Cada pessoa que assina por um membro aceita os termos por ele. O membro só pode ser parte de registro quando todos os que assinam por ele aceitaram.
+
+Como ficou:
+
+- **Pessoa** (`usuario`, com CPF) e **membro** (a parte do contrato, PF ou PJ) separados pelo **vínculo** N:N, com função, se assina e o aceite dos termos. A PF tem um vínculo "Titular" com a própria pessoa; só o titular assina por ela.
+- A pessoa é única pelo CPF: cadastrar o mesmo CPF em outra empresa reaproveita a pessoa, e o e-mail precisa bater.
+- Quem age por mais de um membro escolhe por quem opera no cabeçalho ("Olá, Helena (Cooperativa…) ▾"). Toda regra de acesso do membro parte do membro escolhido.
+- O envelope tem uma assinatura por pessoa: a empresa com 2 signatários tem 2 linhas, e a parte só conta como assinada com as duas. O selo diz de qual parte falta.
+- Pessoa nova cadastrada pelo backoffice nasce sem senha e recebe o link de primeiro acesso; pessoa existente recebe um aviso do novo vínculo. Passar alguém a assinar pede os termos de novo.
+- O backoffice cadastra pela página do membro (`/backoffice/membros/{id}`), com a lista de pessoas.
+- **Ainda não:** a proposta de adesão de PJ continua com uma pessoa só que assina pela empresa. Na aprovação, ela vira o primeiro vínculo; as outras entram pelo backoffice.
