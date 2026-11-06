@@ -125,3 +125,17 @@ def test_descartar_rascunho(s, partes):
     registros.descartar(s, partes['vendedor'].usuario, r.id)
     assert r.estado == Estado.CANCELADO
     assert registros.listar(s, partes['comprador'].usuario) == []
+
+
+def test_modalidade_fora_da_fisica_sem_armazem_e_sem_envelope(s):
+    from app.domain.models import ModalidadeLiquidacao
+    from tests.fabricas import gerar, partes_com_imovel, rascunho
+
+    partes = partes_com_imovel(s)
+    r = rascunho(s, partes, modalidade=ModalidadeLiquidacao.DIFERENCA)
+    # RN-124: sem entrega física, região e armazém somem e não são exigidos
+    assert (r.regiao, r.armazem, r.armazem_credenciado) == (None, None, None)
+    assert registros.pendencias_objeto(r) == []
+    erros = gerar(s, partes, r)
+    assert any('pendência 1.36' in e for e in erros)
+    assert r.estado == Estado.RASCUNHO and r.envelopes == []

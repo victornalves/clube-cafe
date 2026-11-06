@@ -442,3 +442,10 @@ Telas 23, 28, 29, 30 e 31, com as variações assumidas nos mockups.
 - **Aditamento na B3 fora do MVP:** o aditivo muda o contrato na plataforma; a CPR registrada não muda, e o aditivo diz isso.
 - **Ocorrência (31):** vendedor ou comprador informa o problema (tipos por lado), com descrição e anexos, a partir do mês de entrega. Enquanto aberta, o membro vê "Em ocorrência" e as ações de entrega, pagamento, liquidação e pedidos ficam travadas. O backoffice vê as ocorrências no topo de *Pendências* e encerra com a resolução (acordo ou encaminhamento à arbitragem).
 
+### Modalidade de liquidação (05/11/2026)
+
+- Campo obrigatório no registro, com as quatro opções da RN-123: física, por diferença, antecipada e washout. Registros antigos ficaram como física.
+- RN-124: fora da física, região e armazém somem do formulário e não são exigidos (o rascunho guarda sem armazém).
+- **Só a física gera envelope.** A CPR que a plataforma emite é física, com local de entrega; se as outras modalidades cabem nela depende do escritório (pendências 1.36 e 2.21). Até lá, a pré-validação barra as outras com essa explicação, e o rascunho fica salvo. Liberar uma modalidade é acrescentá-la em `MODALIDADES_REGISTRAVEIS` (`catalogos.py`) e definir o pós-registro dela (por diferença não tem entrega; a liquidação é o pagamento da diferença).
+- Antecipação e washout também existem como pedidos sobre um contrato físico já registrado (telas 28 e 30), que é o caminho que funciona hoje.
+

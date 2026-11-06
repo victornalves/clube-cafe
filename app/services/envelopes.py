@@ -116,7 +116,9 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
 
     transicionar(s, registro, 'gerar_envelope', Quem.AUTOR, autor=usuario, descricao=f'{usuario.nome} pediu o envelope')
     dominios = set(s.execute(select(DominioB3.tipo, DominioB3.codigo).where(DominioB3.ativo)).all())
-    if erros := partes_inaptas(registro) + prevalidar(registro, dominios, date.today()):
+    if erros := registros.modalidade_pendente(registro) or partes_inaptas(registro) + prevalidar(
+        registro, dominios, date.today()
+    ):
         transicionar(
             s, registro, 'prevalidacao_falhou', Quem.SISTEMA, autor=None,
             descricao='A pré-validação encontrou problemas e o registro voltou para rascunho', dados={'erros': erros},

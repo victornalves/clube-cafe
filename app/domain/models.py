@@ -151,6 +151,15 @@ class Armazem(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ModalidadeLiquidacao(enum.StrEnum):
+    """Como o contrato se liquida (RN-123). Só a física tem armazém e entrega (RN-124)."""
+
+    FISICA = 'fisica'
+    DIFERENCA = 'diferenca'
+    ANTECIPADA = 'antecipada'
+    WASHOUT = 'washout'
+
+
 class PapelNoRegistro(enum.StrEnum):
     VENDEDOR = 'vendedor'  # emitente da CPR
     COMPRADOR = 'comprador'  # credor
@@ -181,6 +190,9 @@ class Registro(Base):
     entrega_mes: Mapped[int | None]
     entrega_ano: Mapped[int | None]
     pagamento_adiantado: Mapped[bool] = mapped_column(default=False)
+    modalidade: Mapped[ModalidadeLiquidacao] = mapped_column(
+        Enum(ModalidadeLiquidacao, native_enum=False, length=20), default=ModalidadeLiquidacao.FISICA
+    )
 
     # Primeira vez que o envelope abriu: a partir daí as outras partes enxergam o registro
     enviado_as_partes_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

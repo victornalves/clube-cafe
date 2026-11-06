@@ -24,3 +24,16 @@ MESES = [
 ]
 
 KG_POR_SACA = 60
+
+# Modalidade de liquidação (RN-123). Só a física pode ser registrada por enquanto: a compatibilidade das outras com a
+# CPR física depende do escritório (pendências 1.36 e 2.21)
+MODALIDADES = {
+    'fisica': ('Física', 'Entrega do café num armazém credenciado.'),
+    'diferenca': (
+        'Por diferença',
+        'Sem entrega: quem perde paga a diferença entre o preço do contrato e o de mercado.',
+    ),
+    'antecipada': ('Antecipada', 'Liquidada antes do vencimento, com desconto combinado.'),
+    'washout': ('Washout', 'O contrato é desfeito pela diferença de mercado, como nas bolsas de café.'),
+}
+MODALIDADES_REGISTRAVEIS = {'fisica'}

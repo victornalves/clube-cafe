@@ -2,10 +2,10 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from app.domain.catalogos import MESES, PRODUTOS
+from app.domain.catalogos import MESES, MODALIDADES, PRODUTOS
 from app.domain.estados import NOME_INTERNO, VISAO_MEMBRO, Estado
 from app.domain.formatos import formatar_documento, formatar_inteiro, formatar_reais
-from app.domain.models import Membro, Registro, TipoPessoa
+from app.domain.models import Membro, ModalidadeLiquidacao, Registro, TipoPessoa
 from app.services.erros import ErroDeNegocio
 
 COR_VISAO_MEMBRO = {
@@ -107,6 +107,8 @@ def detalhes_registro(registro: Registro, corrigir: Callable[[int], None] | None
         )
         campo('Preço por saca', f'R$ {formatar_reais(registro.preco_saca)}' if registro.preco_saca else '')
         campo('Valor total', valor_total(registro))
-        campo('Região e armazém', f'{registro.regiao} · {registro.armazem}' if registro.armazem else '')
+        campo('Modalidade de liquidação', MODALIDADES[registro.modalidade.value][0])
+        if registro.modalidade == ModalidadeLiquidacao.FISICA:
+            campo('Região e armazém', f'{registro.regiao} · {registro.armazem}' if registro.armazem else '')
         campo('Prazo de entrega', entrega_por_extenso(registro))
         campo('Pagamento adiantado', 'Sim' if registro.pagamento_adiantado else 'Não')

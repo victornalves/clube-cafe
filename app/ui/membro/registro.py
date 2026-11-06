@@ -6,10 +6,10 @@ from decimal import Decimal
 from nicegui import ui
 
 from app.db import sessao
-from app.domain.catalogos import KG_POR_SACA, MESES, PRODUTOS
+from app.domain.catalogos import KG_POR_SACA, MESES, MODALIDADES, MODALIDADES_REGISTRAVEIS, PRODUTOS
 from app.domain.estados import Estado
 from app.domain.formatos import formatar_inteiro, formatar_reais
-from app.domain.models import Membro, Papel, PapelNoRegistro, Registro, Usuario
+from app.domain.models import Membro, ModalidadeLiquidacao, Papel, PapelNoRegistro, Registro, Usuario
 from app.services import armazens, envelopes, membros, registros
 from app.services.erros import NaoEncontrado
 from app.services.registros import DadosObjeto, DadosPartes
@@ -209,6 +209,14 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
         atualizar_total()
 
     with ui.card().classes('w-full'):
+        ui.label('Modalidade de liquidação').classes('text-subtitle1 text-weight-medium text-primary')
+        modalidade = ui.radio({k: nome for k, (nome, _) in MODALIDADES.items()}, value=registro.modalidade.value).props(
+            'inline'
+        )
+        explicacao = ui.label().classes('text-caption text-grey-7')
+        pendente = ui.label().classes('text-caption text-accent')
+
+    with ui.card().classes('w-full'):
         ui.label('Entrega').classes('text-subtitle1 text-weight-medium text-primary')
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             regiao = ui.select(list(por_regiao), label='Região', value=regiao_atual).props('outlined')
@@ -219,12 +227,31 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
             ano = ui.select(anos, label='Ano de entrega')
             mes.props('outlined').set_value(registro.entrega_mes)
             ano.props('outlined').set_value(registro.entrega_ano)
-        if registro.armazem and armazem_atual is None:
-            ui.label(f'{registro.armazem} não está mais credenciado na Câmara. Escolha outro armazém.').classes(
-                'text-caption text-negative'
+        with ui.column().classes('w-full gap-0') as so_fisica:
+            if registro.armazem and armazem_atual is None:
+                ui.label(f'{registro.armazem} não está mais credenciado na Câmara. Escolha outro armazém.').classes(
+                    'text-caption text-negative'
+                )
+            ui.label('Só armazéns gerais credenciados: guardam o café e não negociam.').classes(
+                'text-caption text-grey-7'
             )
-        ui.label('Só armazéns gerais credenciados: guardam o café e não negociam.').classes('text-caption text-grey-7')
         ui.label('A entrega pode acontecer em qualquer dia do mês de referência.').classes('text-caption text-grey-7')
+
+        def trocar_modalidade():
+            # RN-124: região e armazém só na modalidade física
+            fisica = modalidade.value == 'fisica'
+            for elemento in (regiao, armazem, so_fisica):
+                elemento.set_visibility(fisica)
+            explicacao.text = MODALIDADES[modalidade.value][1]
+            pendente.text = (
+                ''
+                if modalidade.value in MODALIDADES_REGISTRAVEIS
+                else 'Ainda não registrável: falta o escritório confirmar se cabe numa CPR física (pendência 1.36). '
+                'Dá para salvar o rascunho; o envelope só sai na modalidade física.'
+            )
+
+        modalidade.on_value_change(trocar_modalidade)
+        trocar_modalidade()
 
         def trocar_regiao(e):
             armazem.set_options(por_regiao.get(e.value, []), value=None)
@@ -253,6 +280,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
                     entrega_mes=mes.value,
                     entrega_ano=ano.value,
                     pagamento_adiantado=adiantado.value,
+                    modalidade=ModalidadeLiquidacao(modalidade.value),
                 ),
             )
 
