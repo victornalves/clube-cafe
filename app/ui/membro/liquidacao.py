@@ -24,12 +24,8 @@ from app.ui.tema import aviso_simulado, usuario_logado
 POS_REGISTRO = (Estado.REGISTRADO, Estado.ENTREGUE, Estado.PAGO, Estado.LIQUIDADO, Estado.BAIXADO)
 # Tudo o que já passou pela B3: o caminho normal e o distrato
 COM_REGISTRO = (*POS_REGISTRO, Estado.DISTRATADO)
-ETAPAS = [
-    ('Entrega', Estado.ENTREGUE),
-    ('Pagamento', Estado.PAGO),
-    ('Liquidação', Estado.LIQUIDADO),
-    ('Baixa na B3', Estado.BAIXADO),
-]
+# "Em vigor" é o tempo entre o registro e o mês de entrega: o contrato corre como planejado
+ETAPAS = ['Em vigor', 'Entrega', 'Pagamento', 'Liquidação', 'Baixa na B3']
 
 
 @app.get('/comprovantes/{comprovante_id}')
@@ -47,17 +43,24 @@ def baixar_comprovante(comprovante_id: int):
     )
 
 
+def _etapa_atual(registro: Registro) -> int:
+    """Índice da etapa em curso em ETAPAS (len(ETAPAS) quando tudo terminou)."""
+    if registro.estado == Estado.REGISTRADO and liquidacao.quando_pode_entregar(registro):
+        return 0  # antes do mês de entrega
+    return 1 + POS_REGISTRO.index(registro.estado)
+
+
 def _etapas(registro: Registro):
-    feitas = POS_REGISTRO.index(registro.estado)
+    em_curso = _etapa_atual(registro)
     # No celular a régua quebra linha e perde os traços; a partir de 600px, fica numa linha só
     with ui.row().classes('w-full items-center gap-x-1 gap-y-0 q-mb-sm'):
-        for i, (rotulo, _) in enumerate(ETAPAS, start=1):
-            feita, atual = i <= feitas, i == feitas + 1
+        for i, rotulo in enumerate(ETAPAS):
+            feita, atual = i < em_curso, i == em_curso
             cor = 'primary' if feita else ('accent' if atual else 'grey-5')
             ui.icon('check_circle' if feita else ('radio_button_checked' if atual else 'radio_button_unchecked'),
                     color=cor, size='sm')  # fmt: skip
             ui.label(rotulo).classes(f'text-body2 {"text-weight-medium" if atual else ""} text-{cor}')
-            if i < len(ETAPAS):
+            if i < len(ETAPAS) - 1:
                 ui.element('div').classes('col bg-grey-4 gt-xs').style('height: 1px; min-width: 12px')
 
 
@@ -138,9 +141,15 @@ def _acao(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None):
                 ui.label('O café já foi entregue no armazém?').classes(espera)
                 ui.button('Informar entrega', icon='local_shipping',
                           on_click=lambda: _dialogo_entrega(usuario, registro)).props('unelevated no-caps')  # fmt: skip
+            elif motivo:
+                inicio, _ = liquidacao.mes_de_entrega(registro)
+                quem = 'você informa' if vendedor else f'{registro.vendedor.nome} informa'
+                ui.label(f'Contrato em vigor, dentro do planejado. A partir de {inicio:%d/%m/%Y}, {quem} a entrega no '
+                         'armazém.').classes(espera)  # fmt: skip
             else:
-                quem = 'Você informa' if vendedor else f'{registro.vendedor.nome} informa'
-                ui.label(f'{quem} a entrega no armazém. {motivo or "Já pode ser informada."}').classes(espera)
+                ui.label(
+                    f'No mês de entrega: aguardando {registro.vendedor.nome} informar a entrega no armazém.'
+                ).classes(espera)
         elif registro.estado == Estado.ENTREGUE:
             if vendedor and usuario:
                 ui.label('O pagamento acontece fora da plataforma. Aqui você só confirma que recebeu.').classes(espera)
