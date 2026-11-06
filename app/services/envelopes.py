@@ -246,6 +246,13 @@ TIPOS_LINHA_DO_TEMPO = {
     'cancelar_expirado',
     'confirmar_b3',
     'cancelar_correcao',
+    'informar_entrega',
+    'pagamento_adiantado',
+    'pagamento_recebido',
+    'confirmar_pagamento',
+    'liquidacao_confirmada',
+    'liquidar',
+    'baixar_b3',
 }
 
 

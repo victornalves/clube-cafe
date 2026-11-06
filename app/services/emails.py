@@ -19,6 +19,9 @@ ROTULO_TIPO = {
     TipoEmail.REGISTRO_ASSINATURA: 'Registro · pedido de assinatura',
     TipoEmail.REGISTRO_ASSINADO: 'Registro · assinado por todos',
     TipoEmail.REGISTRO_B3: 'Registro · confirmado na B3',
+    TipoEmail.REGISTRO_ENTREGA: 'Registro · entrega',
+    TipoEmail.REGISTRO_PAGAMENTO: 'Registro · pagamento',
+    TipoEmail.REGISTRO_LIQUIDACAO: 'Registro · liquidação',
     TipoEmail.CADASTRO_CONVITE: 'Cadastro · criar senha',
     TipoEmail.CADASTRO_VINCULO: 'Cadastro · novo vínculo',
 }

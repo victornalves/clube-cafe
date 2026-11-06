@@ -4,7 +4,7 @@
 """
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from sqlalchemy import func, select
@@ -23,6 +23,7 @@ from app.services.registros import transicionar
 class RegistradoraB3(Protocol):
     def registrar(self, payload: dict) -> RespostaB3: ...
     def consultar(self, chave: str) -> RespostaB3: ...
+    def baixar(self, chave: str) -> RespostaB3: ...
 
 
 MODOS_SIMULADOR = {
@@ -80,6 +81,16 @@ class B3Simulada:
         if cpr is None:
             return RespostaB3(404, {'mensagem': 'CPR não encontrada'})
         return RespostaB3(200, {'numero_controle': cpr.numero_controle})
+
+    def baixar(self, chave: str) -> RespostaB3:
+        """Baixa da CPR liquidada. Só o modo "fora do ar" falha; os outros modos são do envio."""
+        if self.modo() == 'indisponivel':
+            return RespostaB3(503, {'mensagem': 'Serviço indisponível'})
+        cpr = self.s.scalar(select(CprNaB3Simulada).where(CprNaB3Simulada.chave == chave))
+        if cpr is None:
+            return RespostaB3(404, {'mensagem': 'CPR não encontrada'})
+        cpr.baixada_em = cpr.baixada_em or datetime.now(UTC)
+        return RespostaB3(200, {'numero_controle': cpr.numero_controle, 'mensagem': 'CPR baixada'})
 
 
 def registradora(s: Session) -> RegistradoraB3:
@@ -159,6 +170,33 @@ def processar_assinados(s: Session) -> int:
         transicionar(s, registro, 'enviar_b3', Quem.SISTEMA, autor=None, descricao='Enviado para registro na B3')
         _processar(s, registro, autor=None, tentativas=config().tentativas_automaticas_b3, consultar_antes=False)
     return len(assinados)
+
+
+INTERVALO_BAIXA = timedelta(minutes=1)
+
+
+def processar_liquidados(s: Session, agora: datetime | None = None) -> int:
+    """Job do sistema: pede a baixa das CPRs liquidadas. Fora do ar, tenta de novo a cada minuto."""
+    agora = agora or datetime.now(UTC)
+    baixados = 0
+    for registro in s.scalars(select(Registro).where(Registro.estado == Estado.LIQUIDADO)).all():
+        ultima = s.scalar(
+            select(func.max(EnvioB3.momento)).where(EnvioB3.registro_id == registro.id, EnvioB3.operacao == 'baixa')
+        )
+        if ultima and agora - ultima < INTERVALO_BAIXA:
+            continue
+        resposta = registradora(s).baixar(b3.chave(registro))
+        _log(s, registro, 'baixa', resposta, automatico=True, autor=None,
+             resultado='sucesso' if resposta.sucesso else 'transitorio')  # fmt: skip
+        if resposta.sucesso:
+            registro.baixado_em = agora
+            transicionar(
+                s, registro, 'baixar_b3', Quem.SISTEMA, autor=None,
+                descricao=f'Baixa da CPR confirmada pela B3 ({registro.numero_controle_b3}). Contrato encerrado',
+            )  # fmt: skip
+            avisos.baixado(s, registro)
+            baixados += 1
+    return baixados
 
 
 # Ações do backoffice (telas 15 e 16)

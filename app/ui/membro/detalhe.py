@@ -21,6 +21,8 @@ from app.domain.models import (
 from app.services import documentos, envelopes, membros, registros
 from app.services.erros import NaoEncontrado
 from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado
+from app.ui.membro.liquidacao import POS_REGISTRO
+from app.ui.membro.liquidacao import painel as painel_liquidacao
 from app.ui.tema import titulo_pagina, usuario_logado
 
 PAPEL = {
@@ -184,7 +186,7 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
             else:
                 ui.label('Quem criou o registro decide se reabre a janela ou cancela.').classes('text-grey-8')
 
-    elif registro.estado == Estado.REGISTRADO:
+    elif registro.estado in POS_REGISTRO:
         with bloco('Registrado na B3'):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('verified', color='primary', size='md')
@@ -220,11 +222,18 @@ def _linha_do_tempo(usuario: Usuario, registro: Registro):
                     ui.label(hora(evento.momento)).classes('text-caption text-grey-7')
 
 
+def _retrato(registro: Registro) -> tuple:
+    """O que, mudando em outra tela (assinatura, pagamento, aceite), pede para recarregar esta."""
+    env = envelopes.atual(registro)
+    return (registro.estado, env.versao if env else 0, len(env.pendentes()) if env else 0,
+            len(registro.pagamentos), len(registro.aceites))  # fmt: skip
+
+
 def detalhe(usuario: Usuario, registro: Registro):
     with sessao() as s:
-        eu = membros.do_usuario(s, usuario)
-    envelope = envelopes.atual(registro)
-    retrato = (registro.estado, envelope.versao if envelope else 0, len(envelope.pendentes()) if envelope else 0)
+        vinculo = membros.vinculo_ativo(s, usuario)
+    eu = vinculo.membro
+    retrato = _retrato(registro)
 
     with ui.row().classes('w-full items-center gap-2'):
         ui.link('Meus registros', '/').classes('text-primary')
@@ -235,6 +244,8 @@ def detalhe(usuario: Usuario, registro: Registro):
         selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id, usuario.id))
 
     _painel_envelope(usuario, registro, eu.id)
+    if registro.estado in POS_REGISTRO:
+        painel_liquidacao(usuario, registro, vinculo)
     _linha_do_tempo(usuario, registro)
     detalhes_registro(registro)
 
@@ -245,8 +256,7 @@ def detalhe(usuario: Usuario, registro: Registro):
                 atual = registros.obter(s, usuario, registro.id)
             except NaoEncontrado:
                 return
-            env = envelopes.atual(atual)
-            agora = (atual.estado, env.versao if env else 0, len(env.pendentes()) if env else 0)
+            agora = _retrato(atual)
         if agora != retrato:
             ui.navigate.reload()
 

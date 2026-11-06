@@ -13,6 +13,8 @@ from app.services.b3 import Prazo
 from app.services.erros import NaoEncontrado
 from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado, valor_total
 from app.ui.membro.detalhe import assinaturas_envelope, documentos_envelope, hora
+from app.ui.membro.liquidacao import POS_REGISTRO
+from app.ui.membro.liquidacao import painel as painel_liquidacao
 from app.ui.tema import pagina, titulo_pagina
 
 COLUNAS = [
@@ -74,7 +76,7 @@ def todos(operador: Usuario):
 
 
 def bloco_prazo(prazo: Prazo | None, estado: Estado):
-    if prazo is None or estado in (Estado.REGISTRADO, Estado.CANCELADO):
+    if prazo is None or estado in (*POS_REGISTRO, Estado.CANCELADO):
         return
     cor = 'negative' if prazo.dias_uteis_restantes <= 5 else 'accent'
     with bloco('Prazo legal'):
@@ -212,6 +214,8 @@ def detalhe(operador: Usuario, registro_id: int):
     if registro.numero_controle_b3:
         with bloco('Registrado na B3'):
             ui.label(f'Número de controle {registro.numero_controle_b3}, em {hora(registro.registrado_em)}')
+    if registro.estado in POS_REGISTRO:
+        painel_liquidacao(None, registro, None)
     bloco_envios(lista)
 
     envelope = envelopes.atual(registro)

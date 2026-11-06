@@ -55,7 +55,11 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | PROP-2026-0003 | Proposta de empresa, 3 de 4 assinaturas | Lia já assinou pela Torrefação Serra Azul; falta o Davi, o outro sócio (assinatura conjunta) |
 | PROP-2026-0004 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
 | CRTC-2026-0008 | Rascunho pronto, do comprador | Bruno (Tostado, não assina) gera o envelope; Helena (como produtora) e os dois da Tostado assinam |
-| CRTC-2026-0009 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
+| CRTC-2026-0009 | Registrado, entrega neste mês | José informa a entrega no armazém, com o recibo (tela 24) |
+| CRTC-2026-0010 | Entregue, metade paga | Helena, pela cooperativa, confirma o saldo e o contrato fica pago (tela 26) |
+| CRTC-2026-0011 | Pago, a Tostado já confirmou | José confirma a liquidação; em segundos, a baixa sai na B3 simulada (tela 27) |
+| CRTC-2026-0012 | Liquidado e baixado | O ciclo completo, da criação à baixa, na linha do tempo |
+| CRTC-2026-0013 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 
 Armazéns: cinco credenciados, em três regiões. O Armazém Geral Franca está **suspenso**, então a Mogiana não aparece no formulário do registro; reativá-lo em *Cadastros › Armazéns credenciados* traz a região de volta.
 

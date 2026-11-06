@@ -419,3 +419,14 @@ Cadastro direto pelo backoffice, escolhido por Victor; o pedido de credenciament
 - Menu do backoffice: Membros e Armazéns credenciados agrupados em "Cadastros".
 - **Em aberto (1.55):** o armazém credenciado não vira membro; o armazém que também negocia entra como membro, por adesão.
 
+### Pós-registro: entrega, pagamento e liquidação (05/11/2026)
+
+Telas 10b, 24, 26 e 27, com as variações assumidas nos mockups enquanto as pendências 1.69 a 1.71 não voltam.
+
+- Estados novos: **Entregue**, **Pago**, **Liquidado** (as partes confirmaram, baixa pendente) e **Baixado** (baixa confirmada pela B3). O membro vê "Liquidado" nos dois últimos.
+- **Entrega:** só o vendedor (quem opera por ele, assinando ou não), a partir do mês de entrega, com data dentro do mês, sacas, número do recibo do armazém e o recibo anexado. Entrega parcial ainda é recusada; vira "informar problema" ou "pedir ajuste".
+- **Pagamento:** o vendedor confirma o recebimento; parcial deixa saldo em aberto. Com "pagamento adiantado" no registro, a etapa é pulada sozinha.
+- **Liquidação:** vendedor e comprador confirmam por aceite simples (tabela `aceite_registro`, que também vai servir para aditivo e distrato). Numa empresa, basta uma pessoa que assina por ela. O corretor não confirma.
+- **Baixa na B3:** automática, pelo simulador (`baixar`), num job a cada 5 segundos; fora do ar, tenta de novo a cada minuto.
+- A **amostra** (tela 25) fica para quando houver árbitros: entra entre a entrega e o pagamento.
+

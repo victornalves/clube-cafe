@@ -42,8 +42,14 @@ def enviar_a_b3():
         b3.processar_assinados(s)
 
 
+def baixar_na_b3():
+    with sessao() as s:
+        b3.processar_liquidados(s)
+
+
 app.timer(10, expirar_janelas)
 app.timer(5, enviar_a_b3)
+app.timer(5, baixar_na_b3)
 app.timer(60, expirar_propostas)
 
 if __name__ in {'__main__', '__mp_main__'}:

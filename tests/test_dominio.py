@@ -12,18 +12,32 @@ def test_todo_estado_tem_visao_do_membro_e_nome_interno():
     assert set(estados.NOME_INTERNO) == set(Estado)
 
 
-def test_membro_ve_so_cinco_estados():
+def test_membro_ve_a_versao_simplificada():
     assert set(estados.VISAO_MEMBRO.values()) == {
         'Rascunho',
         'Aguardando assinaturas',
         'Assinado',
         'Registrado',
+        'Entregue',
+        'Pago',
+        'Liquidado',
         'Cancelado',
     }
+    # A baixa na B3 é assunto do backoffice: para o membro, liquidado é liquidado
+    assert estados.VISAO_MEMBRO[Estado.LIQUIDADO] == estados.VISAO_MEMBRO[Estado.BAIXADO]
 
 
-def test_registrado_e_terminal():
-    assert not [t for t in estados.TRANSICOES if Estado.REGISTRADO in t.origens]
+def test_baixado_e_terminal():
+    assert not [t for t in estados.TRANSICOES if Estado.BAIXADO in t.origens]
+
+
+def test_pos_registro_em_ordem():
+    caminho = ['informar_entrega', 'confirmar_pagamento', 'liquidar', 'baixar_b3']
+    quem = {'informar_entrega': Quem.PARTE, 'confirmar_pagamento': Quem.PARTE}
+    estado = Estado.REGISTRADO
+    for acao in caminho:
+        estado = estados.transicao(acao, estado, quem.get(acao, Quem.SISTEMA)).destino
+    assert estado == Estado.BAIXADO
 
 
 def test_transicao_valida():

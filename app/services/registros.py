@@ -11,6 +11,7 @@ from app.domain import estados
 from app.domain.catalogos import PRODUTOS
 from app.domain.estados import Estado, Quem
 from app.domain.models import (
+    AceiteRegistro,
     Assinatura,
     Envelope,
     Membro,
@@ -57,6 +58,9 @@ def _visiveis(s: Session, usuario: Usuario) -> Select:
         selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.usuario),
         selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.membro),
         selectinload(Registro.envelopes).selectinload(Envelope.documentos),
+        selectinload(Registro.pagamentos),
+        selectinload(Registro.aceites).selectinload(AceiteRegistro.usuario),
+        selectinload(Registro.comprovantes),
     )
     if usuario.papel == Papel.OPERADOR:
         return consulta

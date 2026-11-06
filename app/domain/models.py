@@ -188,6 +188,11 @@ class Registro(Base):
     # Registro na B3
     numero_controle_b3: Mapped[str | None] = mapped_column(String(30))
     registrado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Entrega no armazém, informada pelo vendedor (tela 24)
+    entregue_em: Mapped[date | None] = mapped_column(Date)
+    sacas_entregues: Mapped[int | None]
+    recibo_armazem: Mapped[str | None] = mapped_column(String(60))  # número do recibo ou do certificado de depósito
+    baixado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Operador que assumiu a correção (tela 15, coluna "Responsável")
     responsavel_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
 
@@ -202,6 +207,9 @@ class Registro(Base):
     comprador: Mapped[Membro] = relationship(foreign_keys=[comprador_id])
     corretor: Mapped[Membro | None] = relationship(foreign_keys=[corretor_id])
     armazem_credenciado: Mapped[Armazem | None] = relationship()
+    pagamentos: Mapped[list['Pagamento']] = relationship(order_by='Pagamento.id')
+    aceites: Mapped[list['AceiteRegistro']] = relationship(order_by='AceiteRegistro.id')
+    comprovantes: Mapped[list['ComprovanteRegistro']] = relationship(order_by='ComprovanteRegistro.id')
     envelopes: Mapped[list['Envelope']] = relationship(back_populates='registro', order_by='Envelope.versao')
 
     @property
@@ -214,6 +222,56 @@ class Registro(Base):
 
     def membro_ids(self) -> set[int]:
         return {i for i in (self.vendedor_id, self.comprador_id, self.corretor_id) if i}
+
+
+class Pagamento(Base):
+    """Recebimento confirmado pelo vendedor. O pagamento acontece fora da plataforma (tela 26)."""
+
+    __tablename__ = 'pagamento'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    valor: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    recebido_em: Mapped[date] = mapped_column(Date)
+    identificacao: Mapped[str | None] = mapped_column(String(100))  # TED, PIX, boleto...
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    usuario: Mapped[Usuario] = relationship()
+
+
+class AceiteRegistro(Base):
+    """Aceite simples de uma parte, sem certificado: confirmar a liquidação (tela 27), e depois aceitar aditivo
+    ou distrato. Uma pessoa que assina pela parte aceita por ela."""
+
+    __tablename__ = 'aceite_registro'
+    __table_args__ = (UniqueConstraint('registro_id', 'tipo', 'membro_id'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    tipo: Mapped[str] = mapped_column(String(30))  # liquidacao
+    membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    membro: Mapped[Membro] = relationship()
+    usuario: Mapped[Usuario] = relationship()
+
+
+class ComprovanteRegistro(Base):
+    """Arquivo anexado no pós-registro: recibo do armazém, comprovante de pagamento."""
+
+    __tablename__ = 'comprovante_registro'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    tipo: Mapped[str] = mapped_column(String(30))  # recibo_entrega
+    nome_arquivo: Mapped[str] = mapped_column(String(200))
+    content_type: Mapped[str] = mapped_column(String(100))
+    tamanho: Mapped[int]
+    conteudo: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class SituacaoEnvelope(enum.StrEnum):
@@ -346,6 +404,7 @@ class CprNaB3Simulada(Base):
     chave: Mapped[str] = mapped_column(String(40), unique=True)
     numero_controle: Mapped[str] = mapped_column(String(30))
     registrado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    baixada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # Proposta de adesão (regras-de-negocio.md §1). Base separada da de membros: só vira membro na aprovação (RN-112)
@@ -466,6 +525,9 @@ class TipoEmail(enum.StrEnum):
     REGISTRO_B3 = 'registro_b3'
     CADASTRO_CONVITE = 'cadastro_convite'
     CADASTRO_VINCULO = 'cadastro_vinculo'
+    REGISTRO_ENTREGA = 'registro_entrega'
+    REGISTRO_PAGAMENTO = 'registro_pagamento'
+    REGISTRO_LIQUIDACAO = 'registro_liquidacao'
 
 
 class EmailSimulado(Base):

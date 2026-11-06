@@ -5,6 +5,7 @@ que só opere. O link leva ao detalhe, que pede login.
 """
 
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,7 @@ from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import (
     Assinatura,
     Envelope,
+    Membro,
     PapelNoRegistro,
     Registro,
     TipoDocumento,
@@ -113,3 +115,71 @@ def registrado(s: Session, registro: Registro, envelope: Envelope):
     for pessoa in _todos(registro, envelope):
         _enviar(s, TipoEmail.REGISTRO_B3, registro, pessoa, f'Registro {registro.numero} confirmado na B3', corpo,
                 'Ver o registro')  # fmt: skip
+
+
+# Pós-registro (telas 24, 26, 27)
+
+
+def _envelope(registro: Registro) -> Envelope:
+    return registro.envelopes[-1]
+
+
+def _para_todos(s: Session, tipo: TipoEmail, registro: Registro, assunto: str, corpo: str, rotulo='Ver o registro'):
+    for pessoa in _todos(registro, _envelope(registro)):
+        _enviar(s, tipo, registro, pessoa, assunto, corpo, rotulo)
+
+
+def entrega(s: Session, registro: Registro):
+    pagamento = (
+        'O pagamento foi marcado como adiantado, então o contrato segue direto para a liquidação.'
+        if registro.pagamento_adiantado
+        else 'Agora o comprador paga, fora da plataforma, e o vendedor confirma o recebimento aqui.'
+    )
+    corpo = (
+        f'{registro.vendedor.nome} informou a entrega de {formatar_inteiro(registro.sacas_entregues)} sacas no '
+        f'{registro.armazem} em {registro.entregue_em:%d/%m/%Y}, recibo {registro.recibo_armazem}, do registro '
+        f'{registro.numero}. {pagamento}'
+    )
+    _para_todos(s, TipoEmail.REGISTRO_ENTREGA, registro, f'Registro {registro.numero}: entrega informada', corpo)
+
+
+def pagamento(s: Session, registro: Registro, valor: Decimal, restante: Decimal):
+    if restante > 0:
+        situacao = f'Ainda falta receber R$ {formatar_reais(restante)}.'
+    else:
+        situacao = 'Pagamento completo. Agora vendedor e comprador confirmam a liquidação.'
+    corpo = (
+        f'{registro.vendedor.nome} confirmou o recebimento de R$ {formatar_reais(valor)} do registro '
+        f'{registro.numero}. {situacao}'
+    )
+    rotulo = 'Ver o registro' if restante > 0 else 'Confirmar a liquidação'
+    _para_todos(s, TipoEmail.REGISTRO_PAGAMENTO, registro, f'Registro {registro.numero}: pagamento recebido', corpo,
+                rotulo)  # fmt: skip
+
+
+def falta_confirmar_liquidacao(s: Session, registro: Registro, falta: Membro, ja: Membro):
+    corpo = (
+        f'{ja.nome} confirmou a liquidação do registro {registro.numero}: o contrato foi cumprido. Falta '
+        f'{falta.nome} confirmar. Depois disso, a Câmara pede a baixa da CPR na B3.'
+    )
+    for v in falta.signatarios():
+        _enviar(s, TipoEmail.REGISTRO_LIQUIDACAO, registro, v.usuario,
+                f'Registro {registro.numero}: confirme a liquidação', corpo, 'Confirmar a liquidação')  # fmt: skip
+
+
+def liquidado(s: Session, registro: Registro):
+    corpo = (
+        f'Vendedor e comprador confirmaram a liquidação do registro {registro.numero}: {_contrato(registro)}. '
+        'A Câmara pediu a baixa da CPR na B3; avisamos quando ela for confirmada.'
+    )
+    _para_todos(s, TipoEmail.REGISTRO_LIQUIDACAO, registro, f'Registro {registro.numero} liquidado', corpo)
+
+
+def baixado(s: Session, registro: Registro):
+    corpo = (
+        f'A B3 confirmou a baixa da CPR do registro {registro.numero} ({registro.numero_controle_b3}). '
+        'O contrato está encerrado.'
+    )
+    _para_todos(
+        s, TipoEmail.REGISTRO_LIQUIDACAO, registro, f'Registro {registro.numero}: baixa confirmada na B3', corpo
+    )

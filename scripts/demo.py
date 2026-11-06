@@ -17,8 +17,9 @@ from weasyprint import HTML
 from app.config import config
 from app.db import engine, sessao
 from app.domain.models import Atuacao, Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
-from app.services import adesao, b3, envelopes, registros
+from app.services import adesao, b3, envelopes, liquidacao, registros
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DadosRepresentante
+from app.services.liquidacao import DadosEntrega, DadosPagamento
 from app.services.registros import DadosObjeto, DadosPartes
 from scripts import seed
 
@@ -100,6 +101,19 @@ class Cenario:
     def assina(self, r: Registro, pessoa: str, membro: str):
         envelopes.assinar(self.s, self.como(pessoa, membro), r.id)
 
+    def entregar(self, r: Registro, pessoa: str, membro: str):
+        recibo = HTML(string=f'<h2>Recibo de depósito</h2><p>{r.armazem}: {r.sacas} sacas de café, registro {r.numero}. '
+                             '(Documento de demonstração.)</p>').write_pdf()  # fmt: skip
+        liquidacao.informar_entrega(
+            self.s, self.como(pessoa, membro), r.id,
+            DadosEntrega(date.today(), r.sacas, f'RA-{r.id:04d}', Arquivo('recibo.pdf', 'application/pdf', recibo)),
+        )  # fmt: skip
+
+    def pagar(self, r: Registro, pessoa: str, membro: str, valor):
+        liquidacao.confirmar_pagamento(
+            self.s, self.como(pessoa, membro), r.id, DadosPagamento(Decimal(valor), date.today(), 'TED')
+        )
+
     def emitido_ha(self, r: Registro, dias: int):
         """Recua a emissão, para a fila de pendências mostrar prazos diferentes."""
         envelopes.atual(r).aberto_em -= timedelta(days=dias)
@@ -159,7 +173,41 @@ def montar():
         #    Rascunho do comprador: Bruno gera o envelope ao vivo, e Rodrigo e Fernanda assinam juntos
         c.rascunho('bruno', C, 'helena', 'tostado', **c.objeto(320, '1530', *sul, 10))
 
-        # 9. Aguardando assinaturas, por último, para a janela começar a contar agora.
+        # Pós-registro: entrega neste mês, para dar para informar ao vivo
+        hoje = date.today()
+        neste_mes = dict(mes=hoje.month, ano=hoje.year)
+
+        # 9. Registrado, entrega neste mês: José informa a entrega ao vivo
+        r = c.rascunho('jose', V, 'jose', 'aurora', **c.objeto(500, '1540', *sul, **neste_mes))
+        c.envelope(r, 'jose', 'jose', 'aurora')
+        c.b3('sucesso')
+
+        # 10. Entregue, com metade paga: a cooperativa confirma o restante
+        r = c.rascunho('helena', V, 'cooperativa', 'monteverde', **c.objeto(700, '1500', *tres_pontas, **neste_mes))
+        c.envelope(r, 'helena', 'cooperativa', 'monteverde')
+        c.b3('sucesso')
+        c.entregar(r, 'helena', 'cooperativa')
+        c.pagar(r, 'helena', 'cooperativa', r.valor_total / 2)
+
+        # 11. Pago, a Tostado já confirmou a liquidação; falta José
+        r = c.rascunho('jose', V, 'jose', 'tostado', **c.objeto(400, '1520', *sul, **neste_mes))
+        c.envelope(r, 'jose', 'jose', 'tostado')
+        c.b3('sucesso')
+        c.entregar(r, 'jose', 'jose')
+        c.pagar(r, 'jose', 'jose', r.valor_total)
+        liquidacao.confirmar_liquidacao(s, c.como('rodrigo', 'tostado'), r.id)
+
+        # 12. Ciclo completo: liquidado e com a baixa confirmada na B3
+        r = c.rascunho('helena', V, 'helena', 'aurora', **c.objeto(250, '1580', *sul, **neste_mes))
+        c.envelope(r, 'helena', 'helena', 'aurora')
+        c.b3('sucesso')
+        c.entregar(r, 'helena', 'helena')
+        c.pagar(r, 'helena', 'helena', r.valor_total)
+        liquidacao.confirmar_liquidacao(s, c.como('helena', 'helena'), r.id)
+        liquidacao.confirmar_liquidacao(s, c.como('paulo', 'aurora'), r.id)
+        b3.processar_liquidados(s)
+
+        # 13. Aguardando assinaturas, por último, para a janela começar a contar agora.
         #    José e Fernanda já assinaram; Rodrigo (o outro da Tostado) e Rogério (corretor) assinam ao vivo
         r = c.rascunho('rogerio', CO, 'jose', 'tostado', 'rogerio', **c.objeto(2000, '1395', *sul, 12, ANO - 1))
         c.envelope(r, 'rogerio', 'jose')

@@ -13,6 +13,9 @@ COR_VISAO_MEMBRO = {
     'Aguardando assinaturas': 'accent',
     'Assinado': 'secondary',
     'Registrado': 'primary',
+    'Entregue': 'teal-8',
+    'Pago': 'teal-8',
+    'Liquidado': 'dark',
     'Cancelado': 'grey-5',
 }
 

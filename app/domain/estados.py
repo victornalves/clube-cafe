@@ -20,6 +20,11 @@ class Estado(enum.StrEnum):
     EM_CORRECAO = 'em_correcao'
     AGUARDANDO_REASSINATURA = 'aguardando_reassinatura'
     REGISTRADO = 'registrado'
+    # Pós-registro (telas 10b, 24, 26, 27)
+    ENTREGUE = 'entregue'
+    PAGO = 'pago'
+    LIQUIDADO = 'liquidado'  # as duas partes confirmaram; falta a baixa na B3
+    BAIXADO = 'baixado'  # baixa da CPR confirmada pela B3
     CANCELADO = 'cancelado'
 
 
@@ -27,6 +32,7 @@ class Quem(enum.StrEnum):
     AUTOR = 'autor'
     SISTEMA = 'sistema'
     OPERADOR = 'operador'
+    PARTE = 'parte'  # quem age por uma das partes, no pós-registro (o serviço confere qual)
 
 
 @dataclass(frozen=True)
@@ -59,6 +65,12 @@ TRANSICOES = [
     _t('assumir_correcao', {E.FALHA_B3}, E.EM_CORRECAO, Quem.OPERADOR, ''),
     _t('reenviar', {E.EM_CORRECAO}, E.ENVIANDO_B3, Quem.OPERADOR, 'T-06'),
     _t('cancelar_correcao', {E.EM_CORRECAO}, E.CANCELADO, Quem.OPERADOR, ''),
+    # Pós-registro. A amostra (tela 25) entra entre entrega e pagamento quando houver árbitros
+    _t('informar_entrega', {E.REGISTRADO}, E.ENTREGUE, Quem.PARTE, 'Tela 24, pendência 1.69'),
+    _t('pagamento_adiantado', {E.ENTREGUE}, E.PAGO, Quem.SISTEMA, 'Pendência 1.44'),
+    _t('confirmar_pagamento', {E.ENTREGUE}, E.PAGO, Quem.PARTE, 'Tela 26'),
+    _t('liquidar', {E.PAGO}, E.LIQUIDADO, Quem.SISTEMA, 'Tela 27, pendência 1.70'),
+    _t('baixar_b3', {E.LIQUIDADO}, E.BAIXADO, Quem.SISTEMA, 'Pendências 1.70, 2.10'),
 ]
 _POR_ACAO = {t.acao: t for t in TRANSICOES}
 
@@ -75,6 +87,10 @@ VISAO_MEMBRO = {
     E.EM_CORRECAO: 'Assinado',
     E.AGUARDANDO_REASSINATURA: 'Aguardando assinaturas',
     E.REGISTRADO: 'Registrado',
+    E.ENTREGUE: 'Entregue',
+    E.PAGO: 'Pago',
+    E.LIQUIDADO: 'Liquidado',
+    E.BAIXADO: 'Liquidado',
     E.CANCELADO: 'Cancelado',
 }
 
@@ -90,6 +106,10 @@ NOME_INTERNO = {
     E.EM_CORRECAO: 'Em correção',
     E.AGUARDANDO_REASSINATURA: 'Aguardando reassinatura',
     E.REGISTRADO: 'Registrado',
+    E.ENTREGUE: 'Entregue',
+    E.PAGO: 'Pago',
+    E.LIQUIDADO: 'Liquidado, baixa pendente',
+    E.BAIXADO: 'Baixado na B3',
     E.CANCELADO: 'Cancelado',
 }
 
