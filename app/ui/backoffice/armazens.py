@@ -1,0 +1,268 @@
+"""Tela 18: armazéns gerais credenciados, com cadastro direto pelo backoffice (o pedido com proponentes, 18b,
+espera a pendência 1.37)."""
+
+from datetime import date
+
+from nicegui import ui
+
+from app.db import sessao
+from app.domain.estados import NOME_INTERNO
+from app.domain.formatos import formatar_documento, formatar_inteiro
+from app.domain.models import Armazem, Papel, SituacaoArmazem, Usuario
+from app.services import armazens, eventos
+from app.services.armazens import ROTULO, DadosArmazem
+from app.services.erros import NaoEncontrado
+from app.ui.componentes import bloco, notificar_erros
+from app.ui.tema import pagina, titulo_pagina
+
+S = SituacaoArmazem
+COR = {S.ATIVO: 'primary', S.SUSPENSO: 'accent', S.DESCREDENCIADO: 'grey-6'}
+
+COLUNAS = [
+    {'name': 'nome', 'label': 'Armazém', 'field': 'nome', 'align': 'left', 'sortable': True},
+    {'name': 'regiao', 'label': 'Região', 'field': 'regiao', 'align': 'left', 'sortable': True},
+    {'name': 'local', 'label': 'Município/UF', 'field': 'local', 'align': 'left'},
+    {'name': 'capacidade', 'label': 'Capacidade', 'field': 'capacidade', 'align': 'right'},
+    {'name': 'desde', 'label': 'Credenciado em', 'field': 'desde', 'align': 'left'},
+    {'name': 'situacao', 'label': 'Situação', 'field': 'situacao', 'align': 'left', 'sortable': True},
+]
+
+
+def _hora(momento) -> str:
+    return momento.astimezone().strftime('%d/%m/%Y %H:%M')
+
+
+def _capacidade(a: Armazem) -> str:
+    return f'{formatar_inteiro(a.capacidade_sacas)} sacas' if a.capacidade_sacas else '—'
+
+
+def selo(situacao: SituacaoArmazem):
+    ui.badge(ROTULO[situacao], color=COR[situacao]).classes('text-body2 q-px-sm')
+
+
+@pagina('/backoffice/armazens', Papel.OPERADOR, 'Armazéns')
+def tela_armazens(operador: Usuario):
+    with sessao() as s:
+        todos = armazens.listar(s, operador)
+    linhas = [
+        {
+            'id': a.id,
+            'nome': a.nome,
+            'regiao': a.regiao,
+            'local': f'{a.cidade}/{a.uf}',
+            'capacidade': _capacidade(a),
+            'desde': f'{a.credenciado_em:%d/%m/%Y}',
+            'situacao': ROTULO[a.situacao],
+        }
+        for a in todos
+    ]
+
+    with ui.row().classes('w-full items-end justify-between'):
+        titulo_pagina(
+            'Armazéns gerais credenciados',
+            'Local de entrega do café. O registro escolhe a região e depois um armazém ativo dela. Armazém geral só '
+            'armazena: não compra nem vende, e credenciar não o torna membro.',
+        )
+        ui.button(
+            'Credenciar armazém', icon='add_business', on_click=lambda: ui.navigate.to('/backoffice/armazens/novo')
+        ).props('unelevated no-caps')
+
+    ativos = [a for a in todos if a.situacao == S.ATIVO]
+    regioes = sorted({a.regiao for a in todos})
+    with ui.row().classes('w-full items-center gap-4'):
+        filtro = ui.select({'': 'Todas as regiões', **{r: r for r in regioes}}, value='', label='Região').classes(
+            'w-full sm:w-64'
+        )
+        ui.label(
+            f'{len(ativos)} ativos em {len({a.regiao for a in ativos})} regiões · '
+            f'{len(todos) - len(ativos)} suspensos ou descredenciados'
+        ).classes('text-caption text-grey-7')
+
+    tabela = ui.table(columns=COLUNAS, rows=linhas, row_key='id', pagination=20).classes('w-full cursor-pointer')
+    tabela.props('flat bordered')
+    tabela.add_slot(
+        'body-cell-situacao',
+        "<q-td :props=\"props\"><q-badge :color=\"{Ativo: 'primary', Suspenso: 'accent'}[props.value] || 'grey-6'\""
+        ' :label="props.value" /></q-td>',
+    )
+    tabela.on('rowClick', lambda e: ui.navigate.to(f'/backoffice/armazens/{e.args[1]["id"]}'))
+
+    def filtrar():
+        tabela.rows = [linha for linha in linhas if not filtro.value or linha['regiao'] == filtro.value]
+
+    filtro.on_value_change(filtrar)
+    ui.label('Clique em um armazém para ver, editar, suspender ou descredenciar.').classes('text-caption text-grey-7')
+
+
+@pagina('/backoffice/armazens/novo', Papel.OPERADOR, 'Credenciar armazém')
+def novo_armazem(operador: Usuario):
+    formulario(operador, None)
+
+
+@pagina('/backoffice/armazens/{armazem_id}', Papel.OPERADOR, 'Armazém')
+def ver_armazem(operador: Usuario, armazem_id: int):
+    formulario(operador, armazem_id)
+
+
+def formulario(operador: Usuario, armazem_id: int | None):
+    novo = armazem_id is None
+    a = None
+    with sessao() as s:
+        regioes = armazens.regioes(s)
+        if not novo:
+            try:
+                a = armazens.obter(s, operador, armazem_id)
+            except NaoEncontrado:
+                titulo_pagina('Armazém não encontrado')
+                return
+            entregas = armazens.registros_com_entrega(s, operador, armazem_id)
+            historico = eventos.da_entidade(s, operador, 'armazem', armazem_id)
+
+    with ui.row().classes('w-full items-center gap-2'):
+        ui.link('Armazéns', '/backoffice/armazens').classes('text-primary')
+        ui.label('›').classes('text-grey-6')
+        ui.label('Credenciar' if novo else a.nome).classes('text-grey-8')
+    with ui.row().classes('w-full items-center justify-between'):
+        titulo_pagina(
+            'Credenciar armazém' if novo else a.nome,
+            'Cadastro direto pelo backoffice. Critério de credenciamento ainda em definição (pendência 1.37).'
+            if novo
+            else f'{a.razao_social} · credenciado em {a.credenciado_em:%d/%m/%Y}',
+        )
+        if a:
+            selo(a.situacao)
+
+    if a and a.situacao != S.ATIVO:
+        with ui.card().classes('w-full bg-orange-1').props('flat'):
+            ui.label(
+                f'{ROTULO[a.situacao]}: não aparece no formulário de registro. Motivo: {a.motivo_situacao or "—"}'
+            ).classes('text-body2 text-secondary')
+
+    with bloco('Cadastro'):
+        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
+            nome = ui.input('Nome (vai na CPR e na B3, até 35 caracteres)', value=a.nome if a else '').props(
+                'outlined counter maxlength=35'
+            )
+            razao = ui.input('Razão social', value=a.razao_social if a else '').props('outlined')
+            cnpj = ui.input('CNPJ', value=formatar_documento(a.cnpj) if a else '').props('outlined')
+            regiao = ui.select(regioes, label='Região', value=a.regiao if a else None, with_input=True,
+                               new_value_mode='add-unique').props('outlined')  # fmt: skip
+            with ui.row().classes('w-full no-wrap gap-2'):
+                cidade = ui.input('Município', value=a.cidade if a else '').props('outlined').classes('col')
+                uf = ui.input('UF', value=a.uf if a else '').props('outlined maxlength=2').classes('w-20')
+            capacidade = ui.number(
+                'Capacidade declarada (sacas)', value=a.capacidade_sacas if a else None, min=0, precision=0
+            ).props('outlined')
+            desde = ui.input('Credenciado em', value=(a.credenciado_em if a else date.today()).isoformat()).props(
+                'outlined type=date'
+            )
+        observacao = ui.textarea('Observação (documentos conferidos, seguro, contato)',
+                                 value=(a.observacao if a else '') or '').props('outlined autogrow').classes('w-full')  # fmt: skip
+        ui.label('Região nova: digite o nome e tecle Enter. Ela passa a aparecer no formulário de registro.').classes(
+            'text-caption text-grey-7'
+        )
+
+        def dados() -> DadosArmazem:
+            try:
+                credenciado = date.fromisoformat(desde.value or '')
+            except ValueError:
+                credenciado = None
+            return DadosArmazem(
+                nome=nome.value or '', razao_social=razao.value or '', cnpj=cnpj.value or '',
+                regiao=regiao.value or '', cidade=cidade.value or '', uf=uf.value or '',
+                capacidade_sacas=int(capacidade.value) if capacidade.value is not None else None,
+                observacao=observacao.value, credenciado_em=credenciado,
+            )  # fmt: skip
+
+        def salvar():
+            salvo = {}
+
+            def gravar():
+                with sessao() as s:
+                    feito = (armazens.credenciar(s, operador, dados()) if novo
+                             else armazens.editar(s, operador, armazem_id, dados()))  # fmt: skip
+                    salvo['id'] = feito.id
+
+            if notificar_erros(gravar):
+                ui.notify('Armazém credenciado.' if novo else 'Cadastro salvo.', type='positive')
+                ui.navigate.to(f'/backoffice/armazens/{salvo["id"]}')
+
+        with ui.row().classes('w-full justify-end'):
+            ui.button('Voltar', on_click=lambda: ui.navigate.to('/backoffice/armazens')).props('flat no-caps')
+            ui.button('Credenciar' if novo else 'Salvar', icon='save', on_click=salvar).props('unelevated no-caps')
+
+    if novo:
+        return
+
+    with bloco('Situação'):
+        if a.situacao == S.ATIVO:
+            ui.label('Ativo: aparece no formulário de registro, na região dele.').classes('text-body2')
+        with ui.row().classes('gap-2'):
+            if a.situacao == S.ATIVO:
+                ui.button('Suspender', icon='pause_circle',
+                          on_click=lambda: _motivo(operador, a, 'Suspender', armazens.suspender,
+                                                   'Some do formulário até ser reativado. Registros já assinados '
+                                                   'não mudam; rascunhos com este armazém precisam escolher outro.'),
+                          ).props('outline no-caps color=accent')  # fmt: skip
+            else:
+                ui.button('Reativar' if a.situacao == S.SUSPENSO else 'Credenciar de novo', icon='play_circle',
+                          on_click=lambda: _reativar(operador, a)).props('outline no-caps')  # fmt: skip
+            if a.situacao != S.DESCREDENCIADO:
+                ui.button('Descredenciar', icon='block',
+                          on_click=lambda: _motivo(operador, a, 'Descredenciar', armazens.descredenciar,
+                                                   'Fim do credenciamento. Para voltar, é um credenciamento novo, '
+                                                   'com nova data.'),
+                          ).props('flat no-caps color=negative')  # fmt: skip
+
+    with bloco(f'Registros com entrega aqui ({len(entregas)})'):
+        if not entregas:
+            ui.label('Nenhum registro escolheu este armazém ainda.').classes('text-body2 text-grey-7')
+        for r in entregas:
+            with (
+                ui.row()
+                .classes('w-full items-center gap-2 cursor-pointer')
+                .on('click', lambda r=r: ui.navigate.to(f'/backoffice/registros/{r.id}'))
+            ):
+                ui.label(r.numero).classes('text-body2 text-weight-medium')
+                ui.label(f'{formatar_inteiro(r.sacas or 0)} sacas · entrega {r.entrega_mes:02d}/{r.entrega_ano}'
+                         if r.entrega_mes else '').classes('text-body2 text-grey-8')  # fmt: skip
+                ui.space()
+                ui.badge(NOME_INTERNO[r.estado], color='grey-7')
+
+    with bloco('Histórico'), ui.column().classes('gap-3 w-full'):
+        for evento, quem in historico:
+            with ui.row().classes('no-wrap items-start gap-3'):
+                ui.icon('circle', size='10px', color='secondary').classes('q-mt-sm')
+                with ui.column().classes('gap-0'):
+                    ui.label(evento.descricao).classes('text-body2')
+                    ui.label(f'{_hora(evento.momento)} · {quem or "Sistema"}').classes('text-caption text-grey-7')
+
+
+def _motivo(operador: Usuario, a: Armazem, acao: str, fn, explicacao: str):
+    with ui.dialog() as dialogo, ui.card().classes('w-full max-w-lg'):
+        ui.label(f'{acao} {a.nome}').classes('text-h6')
+        ui.label(explicacao).classes('text-body2')
+        motivo = ui.textarea('Motivo').props('outlined autogrow').classes('w-full')
+
+        def confirmar():
+            def gravar():
+                with sessao() as s:
+                    fn(s, operador, a.id, motivo.value or '')
+
+            if notificar_erros(gravar):
+                dialogo.close()
+                ui.navigate.reload()
+
+        with ui.row().classes('w-full justify-end'):
+            ui.button('Voltar', on_click=dialogo.close).props('flat no-caps')
+            ui.button(acao, on_click=confirmar).props('unelevated no-caps color=negative')
+    dialogo.open()
+
+
+def _reativar(operador: Usuario, a: Armazem):
+    def gravar():
+        with sessao() as s:
+            armazens.reativar(s, operador, a.id)
+
+    if notificar_erros(gravar):
+        ui.navigate.reload()

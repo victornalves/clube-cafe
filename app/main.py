@@ -8,6 +8,7 @@ from app.services import adesao, b3, envelopes
 
 # Importados pelo efeito colateral: cada módulo registra as próprias páginas
 from app.ui import login  # noqa: F401
+from app.ui.backoffice import armazens as backoffice_armazens  # noqa: F401
 from app.ui.backoffice import (  # noqa: F401
     auditoria,
     pendencias,

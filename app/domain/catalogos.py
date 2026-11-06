@@ -6,11 +6,7 @@ PRODUTOS = {
 }
 
 # Região → armazéns gerais credenciados (lista fixa até o cadastro de armazéns existir)
-ARMAZENS_POR_REGIAO = {
-    'Sul de Minas': ['Armazéns Gerais Varginha', 'Armazéns Gerais Três Pontas'],
-    'Cerrado Mineiro': ['Armazém Geral Patrocínio'],
-    'Mogiana': ['Armazém Geral Franca'],
-}
+# Armazéns credenciados: cadastro do backoffice (tabela armazem, app/services/armazens.py)
 
 MESES = [
     'janeiro',

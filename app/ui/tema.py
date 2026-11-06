@@ -23,8 +23,9 @@ MENU = {
     Papel.MEMBRO: [('Meus registros', '/'), ('Minha conta', '/conta')],
     Papel.OPERADOR: [
         ('Propostas', '/backoffice/propostas'),
-        ('Membros', '/backoffice/membros'),
-        ('Todos os registros', '/backoffice/registros'),
+        # Agrupados num menu, para a barra caber numa linha
+        ('Cadastros', [('Membros', '/backoffice/membros'), ('Armazéns credenciados', '/backoffice/armazens')]),
+        ('Registros', '/backoffice/registros'),
         ('Pendências', '/backoffice/pendencias'),
         ('Auditoria', '/backoffice/auditoria'),
         ('Simulador B3', '/backoffice/simulador-b3'),
@@ -150,6 +151,13 @@ def cargo(usuario: Usuario) -> tuple[str, list[tuple[int, str, bool]]]:
         return _cargo(atual.membro), opcoes if len(opcoes) > 1 else []
 
 
+def _itens(menu: list) -> list[tuple[str, str]]:
+    """O menu sem grupos, para o celular."""
+    return [
+        item for rotulo, destino in menu for item in (destino if isinstance(destino, list) else [(rotulo, destino)])
+    ]
+
+
 def _menu_operar(opcoes: list[tuple[int, str, bool]]):
     with ui.menu():
         ui.menu_item('Operar por').props('disable')
@@ -173,9 +181,14 @@ def layout(usuario: Usuario):
         if backoffice:
             ui.badge('Backoffice', color='secondary').classes('q-ml-sm gt-xs')
         ui.space()
-        with ui.row().classes('items-center gap-1 gt-xs'):
+        with ui.row().classes('items-center gap-1 gt-xs no-wrap'):
             for rotulo, destino in MENU[usuario.papel]:
-                ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=primary')
+                if isinstance(destino, list):
+                    with ui.button(rotulo).props('flat no-caps color=primary icon-right=expand_more'), ui.menu():
+                        for sub, d in destino:
+                            ui.menu_item(sub, on_click=lambda d=d: ui.navigate.to(d))
+                else:
+                    ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=primary')
         texto = f'Olá, {usuario.nome.split()[0]} ({como})'
         # O menu do backoffice é largo: a saudação só cabe em tela grande; no resto, fica no menu da conta
         visivel = 'gt-md' if backoffice else 'gt-sm'
@@ -202,7 +215,7 @@ def layout(usuario: Usuario):
                     if atual:
                         item.classes('text-weight-bold text-primary')
                 ui.separator()
-            for rotulo, destino in MENU[usuario.papel]:
+            for rotulo, destino in _itens(MENU[usuario.papel]):
                 ui.menu_item(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).classes('lt-sm')
             if auth.login_demo_ligado():
                 ui.separator()

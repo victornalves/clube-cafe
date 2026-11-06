@@ -57,6 +57,8 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0008 | Rascunho pronto, do comprador | Bruno (Tostado, não assina) gera o envelope; Helena (como produtora) e os dois da Tostado assinam |
 | CRTC-2026-0009 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 
+Armazéns: cinco credenciados, em três regiões. O Armazém Geral Franca está **suspenso**, então a Mogiana não aparece no formulário do registro; reativá-lo em *Cadastros › Armazéns credenciados* traz a região de volta.
+
 O código separa `app/domain` e `app/services`, que ficam para a Fase 1, de `app/ui`, que é descartável.
 
 ---

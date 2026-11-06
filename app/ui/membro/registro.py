@@ -6,11 +6,11 @@ from decimal import Decimal
 from nicegui import ui
 
 from app.db import sessao
-from app.domain.catalogos import ARMAZENS_POR_REGIAO, KG_POR_SACA, MESES, PRODUTOS
+from app.domain.catalogos import KG_POR_SACA, MESES, PRODUTOS
 from app.domain.estados import Estado
 from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import Membro, Papel, PapelNoRegistro, Registro, Usuario
-from app.services import envelopes, membros, registros
+from app.services import armazens, envelopes, membros, registros
 from app.services.erros import NaoEncontrado
 from app.services.registros import DadosObjeto, DadosPartes
 from app.ui.componentes import detalhes_registro, notificar_erros, parte, rotulo_membro
@@ -176,6 +176,11 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro, outros
 def etapa_objeto(usuario: Usuario, registro: Registro):
     hoje = date.today()
     anos = list(range(hoje.year, hoje.year + 4))
+    with sessao() as s:
+        por_regiao = armazens.ativos_por_regiao(s)
+    # Armazém suspenso ou descredenciado depois de escolhido: some da lista e o membro escolhe outro
+    regiao_atual = registro.regiao if registro.regiao in por_regiao else None
+    armazem_atual = registro.armazem if registro.armazem in por_regiao.get(regiao_atual, []) else None
 
     with ui.card().classes('w-full'):
         ui.label('O café').classes('text-subtitle1 text-weight-medium text-primary')
@@ -206,19 +211,23 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
     with ui.card().classes('w-full'):
         ui.label('Entrega').classes('text-subtitle1 text-weight-medium text-primary')
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-            regiao = ui.select(list(ARMAZENS_POR_REGIAO), label='Região', value=registro.regiao).props('outlined')
+            regiao = ui.select(list(por_regiao), label='Região', value=regiao_atual).props('outlined')
             armazem = ui.select(
-                ARMAZENS_POR_REGIAO.get(registro.regiao, []), label='Armazém de entrega', value=registro.armazem
+                por_regiao.get(regiao_atual, []), label='Armazém de entrega', value=armazem_atual
             ).props('outlined')
             mes = ui.select({i: m.capitalize() for i, m in enumerate(MESES, 1)}, label='Mês de entrega')
             ano = ui.select(anos, label='Ano de entrega')
             mes.props('outlined').set_value(registro.entrega_mes)
             ano.props('outlined').set_value(registro.entrega_ano)
+        if registro.armazem and armazem_atual is None:
+            ui.label(f'{registro.armazem} não está mais credenciado na Câmara. Escolha outro armazém.').classes(
+                'text-caption text-negative'
+            )
         ui.label('Só armazéns gerais credenciados: guardam o café e não negociam.').classes('text-caption text-grey-7')
         ui.label('A entrega pode acontecer em qualquer dia do mês de referência.').classes('text-caption text-grey-7')
 
         def trocar_regiao(e):
-            armazem.set_options(ARMAZENS_POR_REGIAO.get(e.value, []), value=None)
+            armazem.set_options(por_regiao.get(e.value, []), value=None)
 
         regiao.on_value_change(trocar_regiao)
 

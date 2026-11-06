@@ -120,6 +120,37 @@ class Evento(Base):
     dados: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class SituacaoArmazem(enum.StrEnum):
+    ATIVO = 'ativo'
+    SUSPENSO = 'suspenso'  # temporário: some do formulário, volta com "reativar"
+    DESCREDENCIADO = 'descredenciado'
+
+
+class Armazem(Base):
+    """Armazém geral credenciado: local de entrega do café. Só armazena, não negocia (RN-125, mockup 18).
+
+    Cadastro direto pelo backoffice; o pedido de credenciamento com proponentes espera a pendência 1.37.
+    """
+
+    __tablename__ = 'armazem'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(35), unique=True)  # vai na CPR e na B3 (local de entrega, até 35)
+    razao_social: Mapped[str] = mapped_column(String(200))
+    cnpj: Mapped[str] = mapped_column(String(14), unique=True)
+    regiao: Mapped[str] = mapped_column(String(50))
+    cidade: Mapped[str] = mapped_column(String(100))
+    uf: Mapped[str] = mapped_column(String(2))
+    capacidade_sacas: Mapped[int | None]
+    observacao: Mapped[str | None] = mapped_column(String(1000))
+    situacao: Mapped[SituacaoArmazem] = mapped_column(
+        Enum(SituacaoArmazem, native_enum=False, length=20), default=SituacaoArmazem.ATIVO
+    )
+    motivo_situacao: Mapped[str | None] = mapped_column(String(500))
+    credenciado_em: Mapped[date] = mapped_column(Date)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class PapelNoRegistro(enum.StrEnum):
     VENDEDOR = 'vendedor'  # emitente da CPR
     COMPRADOR = 'comprador'  # credor
@@ -145,6 +176,8 @@ class Registro(Base):
     preco_saca: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     regiao: Mapped[str | None] = mapped_column(String(50))
     armazem: Mapped[str | None] = mapped_column(String(100))
+    # O armazém do cadastro; região e nome acima são a cópia do que foi escolhido (vão para a CPR e a B3)
+    armazem_id: Mapped[int | None] = mapped_column(ForeignKey('armazem.id'))
     entrega_mes: Mapped[int | None]
     entrega_ano: Mapped[int | None]
     pagamento_adiantado: Mapped[bool] = mapped_column(default=False)
@@ -168,6 +201,7 @@ class Registro(Base):
     vendedor: Mapped[Membro] = relationship(foreign_keys=[vendedor_id])
     comprador: Mapped[Membro] = relationship(foreign_keys=[comprador_id])
     corretor: Mapped[Membro | None] = relationship(foreign_keys=[corretor_id])
+    armazem_credenciado: Mapped[Armazem | None] = relationship()
     envelopes: Mapped[list['Envelope']] = relationship(back_populates='registro', order_by='Envelope.versao')
 
     @property

@@ -17,9 +17,13 @@ from app.db import engine
 def banco():
     command.upgrade(AlembicConfig('alembic.ini'), 'head')
     # Começa limpo, mesmo que alguém tenha rodado scripts.demo no banco de teste
+    from app.db import sessao
+    from scripts import seed
     from scripts.demo import zerar
 
     zerar()
+    with sessao() as s:
+        seed.armazens(s)  # o cadastro de armazéns que o formulário do registro usa
 
 
 @pytest.fixture

@@ -4,12 +4,12 @@ uv run python -m scripts.seed
 """
 
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 
 from app.db import sessao
-from app.domain.models import Membro, Papel, TipoPessoa, Usuario, Vinculo
+from app.domain.models import Armazem, Membro, Papel, SituacaoArmazem, TipoPessoa, Usuario, Vinculo
 from app.services.auth import gerar_hash
 
 # No servidor público, a senha vem do ambiente; cafe123 é só para a máquina local
@@ -113,10 +113,42 @@ MEMBROS = [
 ]
 
 
+# Armazéns gerais credenciados: (nome na CPR, razão social, CNPJ, região, município, UF, capacidade, situação)
+ARMAZENS = [
+    ('Armazéns Gerais Varginha', 'Armazéns Gerais Varginha Ltda', '31408520000161', 'Sul de Minas', 'Varginha',
+     'MG', 120_000, SituacaoArmazem.ATIVO),
+    ('Armazéns Gerais Três Pontas', 'Armazéns Gerais Três Pontas Ltda', '31408521000106', 'Sul de Minas',
+     'Três Pontas', 'MG', 80_000, SituacaoArmazem.ATIVO),
+    ('Armazém Geral Patrocínio', 'Armazém Geral Patrocínio Ltda', '31408522000150', 'Cerrado Mineiro', 'Patrocínio',
+     'MG', 150_000, SituacaoArmazem.ATIVO),
+    ('AG Carmo do Paranaíba', 'Armazéns Gerais Carmo do Paranaíba S.A.', '31408524000140', 'Cerrado Mineiro',
+     'Carmo do Paranaíba', 'MG', 60_000, SituacaoArmazem.ATIVO),
+    # Suspenso: some do formulário, e a Mogiana fica sem armazém para escolher
+    ('Armazém Geral Franca', 'Armazém Geral Franca Ltda', '31408523000103', 'Mogiana', 'Franca', 'SP', 40_000,
+     SituacaoArmazem.SUSPENSO),
+]  # fmt: skip
+
+
+def armazens(s):
+    """Idempotente: cadastra os que faltam, pelo CNPJ. Também usado pelos testes."""
+    existentes = set(s.scalars(select(Armazem.cnpj)))
+    for nome, razao, cnpj, regiao, cidade, uf, capacidade, situacao in ARMAZENS:
+        if cnpj not in existentes:
+            s.add(
+                Armazem(
+                    nome=nome, razao_social=razao, cnpj=cnpj, regiao=regiao, cidade=cidade, uf=uf,
+                    capacidade_sacas=capacidade, situacao=situacao, credenciado_em=date(2026, 3, 14),
+                    motivo_situacao='Apólice de seguro vencida; aguardando renovação.'
+                    if situacao == SituacaoArmazem.SUSPENSO else None,
+                )
+            )  # fmt: skip
+
+
 def main():
     hash_demo = gerar_hash(SENHA_DEMO)
     agora = datetime.now(UTC)
     with sessao() as s:
+        armazens(s)
         existentes = set(s.scalars(select(Usuario.email)))
         for email, nome in OPERADORES:
             if email not in existentes:

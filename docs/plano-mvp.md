@@ -406,3 +406,16 @@ Como ficou:
 - Pessoa nova cadastrada pelo backoffice nasce sem senha e recebe o link de primeiro acesso; pessoa existente recebe um aviso do novo vínculo. Passar alguém a assinar pede os termos de novo.
 - O backoffice cadastra pela página do membro (`/backoffice/membros/{id}`), com a lista de pessoas.
 - **Proposta de adesão de PJ:** lista todos os que assinam pela empresa (nome, CPF, e-mail, função). Todos assinam a proposta, e na aprovação cada um vira uma pessoa com vínculo; quem já é pessoa na Câmara (mesmo CPF) é reaproveitado e entra com a conta que tem. Quem só opera entra depois, pelo backoffice.
+
+### Armazéns credenciados (05/11/2026)
+
+Cadastro direto pelo backoffice, escolhido por Victor; o pedido de credenciamento com 2 proponentes (mockup 18b) espera a pendência 1.37.
+
+- Tabela `armazem` no lugar da lista fixa em `catalogos.py`. O **nome** tem até 35 caracteres porque vai na CPR e na B3 como local de entrega; a razão social fica à parte.
+- Situações: **ativo**, **suspenso** (temporário, sai do formulário até reativar) e **descredenciado** (fim; credenciar de novo atualiza a data). Suspender e descredenciar pedem motivo, e tudo fica no histórico do armazém.
+- O registro guarda o vínculo com o cadastro (`armazem_id`) e uma cópia da região e do nome, que é o que vai para os documentos. Rascunho com armazém suspenso não gera envelope: o membro escolhe outro. Registros já assinados não mudam.
+- Região nova nasce ao credenciar o primeiro armazém dela; região sem armazém ativo some do formulário.
+- A página do armazém lista os registros com entrega nele, para o backoffice ver o impacto antes de suspender.
+- Menu do backoffice: Membros e Armazéns credenciados agrupados em "Cadastros".
+- **Em aberto (1.55):** o armazém credenciado não vira membro; o armazém que também negocia entra como membro, por adesão.
+

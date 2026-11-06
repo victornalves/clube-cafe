@@ -8,10 +8,20 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.domain import estados
-from app.domain.catalogos import ARMAZENS_POR_REGIAO, PRODUTOS
+from app.domain.catalogos import PRODUTOS
 from app.domain.estados import Estado, Quem
-from app.domain.models import Assinatura, Envelope, Membro, Papel, PapelNoRegistro, Registro, Usuario, Vinculo
-from app.services import eventos, membros
+from app.domain.models import (
+    Assinatura,
+    Envelope,
+    Membro,
+    Papel,
+    PapelNoRegistro,
+    Registro,
+    SituacaoArmazem,
+    Usuario,
+    Vinculo,
+)
+from app.services import armazens, eventos, membros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 
 
@@ -43,6 +53,7 @@ def _visiveis(s: Session, usuario: Usuario) -> Select:
             for parte in (Registro.vendedor, Registro.comprador, Registro.corretor)
         ),
         joinedload(Registro.autor),
+        joinedload(Registro.armazem_credenciado),
         selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.usuario),
         selectinload(Registro.envelopes).selectinload(Envelope.assinaturas).selectinload(Assinatura.membro),
         selectinload(Registro.envelopes).selectinload(Envelope.documentos),
@@ -151,6 +162,8 @@ def salvar_objeto(s: Session, usuario: Usuario, registro_id: int, dados: DadosOb
     registro = rascunho_do_autor(s, usuario, registro_id)
     for campo, valor in vars(dados).items():
         setattr(registro, campo, valor)
+    # Região e nome ficam como cópia; o vínculo com o cadastro só vale para armazém ativo daquela região
+    registro.armazem_credenciado = armazens.ativo_por_nome(s, dados.regiao, dados.armazem)
     eventos.registrar(
         s, autor=usuario, tipo='objeto_alterado', entidade='registro', entidade_id=registro.id,
         descricao='Objeto, preço e entrega alterados',
@@ -168,10 +181,13 @@ def pendencias_objeto(registro: Registro, hoje: date | None = None) -> list[str]
         erros.append('Informe a quantidade de sacas.')
     if not registro.preco_saca or registro.preco_saca <= 0:
         erros.append('Informe o preço por saca.')
-    if registro.regiao not in ARMAZENS_POR_REGIAO:
+    armazem = registro.armazem_credenciado
+    if not registro.regiao:
         erros.append('Escolha a região.')
-    elif registro.armazem not in ARMAZENS_POR_REGIAO[registro.regiao]:
+    elif armazem is None or armazem.regiao != registro.regiao or armazem.nome != registro.armazem:
         erros.append('Escolha o armazém de entrega.')
+    elif armazem.situacao != SituacaoArmazem.ATIVO:
+        erros.append(f'O armazém {armazem.nome} está {armazem.situacao.value} na Câmara. Escolha outro.')
     if not registro.entrega_mes or not registro.entrega_ano:
         erros.append('Informe o mês e o ano de entrega.')
     elif (registro.entrega_ano, registro.entrega_mes) < (hoje.year, hoje.month):
