@@ -6,7 +6,7 @@ from nicegui import ui
 
 from app.db import sessao
 from app.domain.models import Papel, Usuario
-from app.services import b3
+from app.services import b3, ocorrencias
 from app.ui.componentes import valor_total
 from app.ui.tema import pagina, titulo_pagina
 
@@ -33,16 +33,46 @@ def _tempo(desde: datetime | None) -> str:
     return f'{minutos // (60 * 24)} dias'
 
 
+def _ocorrencias(abertas: list[tuple]):
+    """Tela irmã da fila de pendências, que o mockup 31 deixou sem desenho: uma lista por ordem de abertura."""
+    ui.label(f'Ocorrências abertas ({len(abertas)})').classes('text-subtitle1 text-weight-medium text-primary')
+    ui.label('Primeiro contato com as duas partes em até 2 dias úteis (variação assumida, pendência 1.71).').classes(
+        'text-caption text-grey-7'
+    )
+    if not abertas:
+        ui.label('Nenhuma ocorrência aberta.').classes('text-body2 text-grey-6')
+        return
+    for registro_id, numero, quem, tipo, descricao, aberta_em in abertas:
+        with (
+            ui.card()
+            .classes('w-full q-pa-sm cursor-pointer hover:shadow-md bg-red-1')
+            .props('flat bordered')
+            .on('click', lambda r=registro_id: ui.navigate.to(f'/backoffice/registros/{r}'))
+        ):
+            with ui.row().classes('w-full items-center gap-2'):
+                ui.icon('report', color='negative')
+                ui.label(f'{numero} · {tipo}').classes('text-body1 text-weight-medium')
+                ui.space()
+                ui.label(f'aberta {_tempo(aberta_em)} atrás por {quem}').classes('text-caption text-grey-7')
+            ui.label(descricao).classes('text-body2 text-grey-8 ellipsis')
+
+
 @pagina('/backoffice/pendencias', Papel.OPERADOR, 'Pendências')
 def tela_pendencias(operador: Usuario):
     with sessao() as s:
         fila = b3.pendencias(s, operador)
+        abertas = [
+            (o.registro.id, o.registro.numero, o.aberta_por.nome, ocorrencias.ROTULO[o.tipo], o.descricao, o.aberta_em)
+            for o in ocorrencias.abertas(s, operador)
+        ]
 
     titulo_pagina(
         'Pendências',
-        'Contratos cujo registro na B3 falhou e precisam de decisão de uma pessoa. '
-        'Ordenados pelo prazo legal: quem vence primeiro aparece primeiro.',
+        'O que precisa de uma pessoa do backoffice: ocorrências informadas pelas partes e registros na B3 que falharam.',
     )
+    _ocorrencias(abertas)
+    ui.label('Registros que falharam na B3').classes('text-subtitle1 text-weight-medium text-primary q-mt-md')
+    ui.label('Ordenados pelo prazo legal: quem vence primeiro aparece primeiro.').classes('text-caption text-grey-7')
     if not fila:
         with ui.card().classes('w-full items-center q-pa-xl'):
             ui.icon('task_alt', size='xl', color='primary')

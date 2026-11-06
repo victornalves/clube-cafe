@@ -46,6 +46,8 @@ def minha_pendente(envelope: Envelope | None, membro_id: int, usuario_id: int) -
 def situacao_para_o_membro(registro: Registro, membro_id: int, usuario_id: int) -> str:
     """O selo do registro visto por quem opera por uma das partes: diz de quem falta a assinatura."""
     visao = VISAO_MEMBRO[registro.estado]
+    if registro.ocorrencia_aberta():
+        return 'Em ocorrência'
     envelope = atual(registro)
     if registro.estado != Estado.AGUARDANDO_ASSINATURAS or envelope is None:
         return visao
@@ -253,6 +255,16 @@ TIPOS_LINHA_DO_TEMPO = {
     'liquidacao_confirmada',
     'liquidar',
     'baixar_b3',
+    'pedido_proposto',
+    'pedido_recusado',
+    'pedido_cancelado',
+    'pedido_aceito',
+    'pedido_assinatura',
+    'aditivo_assinado',
+    'distratar',
+    'baixa_distrato',
+    'ocorrencia_aberta',
+    'ocorrencia_encerrada',
 }
 
 

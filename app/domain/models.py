@@ -210,6 +210,15 @@ class Registro(Base):
     pagamentos: Mapped[list['Pagamento']] = relationship(order_by='Pagamento.id')
     aceites: Mapped[list['AceiteRegistro']] = relationship(order_by='AceiteRegistro.id')
     comprovantes: Mapped[list['ComprovanteRegistro']] = relationship(order_by='ComprovanteRegistro.id')
+    pedidos: Mapped[list['Pedido']] = relationship(back_populates='registro', order_by='Pedido.id')
+    ocorrencias: Mapped[list['Ocorrencia']] = relationship(back_populates='registro', order_by='Ocorrencia.id')
+
+    def ocorrencia_aberta(self) -> 'Ocorrencia | None':
+        return next((o for o in self.ocorrencias if o.encerrada_em is None), None)
+
+    def pedido_aberto(self) -> 'Pedido | None':
+        return next((p for p in self.pedidos if p.situacao in ('aguardando_resposta', 'em_assinatura')), None)
+
     envelopes: Mapped[list['Envelope']] = relationship(back_populates='registro', order_by='Envelope.versao')
 
     @property
@@ -258,6 +267,63 @@ class AceiteRegistro(Base):
     usuario: Mapped[Usuario] = relationship()
 
 
+class Pedido(Base):
+    """Uma parte propõe, a outra aceita ou recusa; aceito, vira aditivo ou distrato que todos assinam
+    (telas 23, 28, 29 e 30). Os dados da mudança ficam em `dados`, conforme o tipo."""
+
+    __tablename__ = 'pedido'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[str | None] = mapped_column(String(20), unique=True)  # ADT-AAAA-NNNN ou DST-AAAA-NNNN
+    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    tipo: Mapped[str] = mapped_column(String(20))  # antecipacao | ajuste | troca_partes | distrato
+    # aguardando_resposta | recusado | cancelado | em_assinatura | assinado
+    situacao: Mapped[str] = mapped_column(String(30), default='aguardando_resposta')
+    proposto_por_membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    proposto_por_usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    motivo: Mapped[str | None] = mapped_column(String(1000))
+    dados: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Troca de partes: quem entra assina o aditivo e passa a ver o registro; quem sai continua vendo o histórico
+    entra_membro_id: Mapped[int | None] = mapped_column(ForeignKey('membro.id'))
+    sai_membro_id: Mapped[int | None] = mapped_column(ForeignKey('membro.id'))
+    respondido_por_usuario_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
+    respondido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_recusa: Mapped[str | None] = mapped_column(String(1000))
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    registro: Mapped[Registro] = relationship(back_populates='pedidos')
+    proposto_por: Mapped[Membro] = relationship(foreign_keys=[proposto_por_membro_id])
+    entra: Mapped[Membro | None] = relationship(foreign_keys=[entra_membro_id])
+    sai: Mapped[Membro | None] = relationship(foreign_keys=[sai_membro_id])
+    proposto_por_usuario: Mapped[Usuario] = relationship(foreign_keys=[proposto_por_usuario_id])
+    respondido_por: Mapped[Usuario | None] = relationship(foreign_keys=[respondido_por_usuario_id])
+    envelope: Mapped['Envelope | None'] = relationship(back_populates='pedido')
+
+
+class Ocorrencia(Base):
+    """Uma parte avisa que a outra não cumpriu (tela 31). Enquanto aberta, o contrato fica parado e o backoffice
+    media; sem acordo, vai para a arbitragem, fora da plataforma (RN-133)."""
+
+    __tablename__ = 'ocorrencia'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    tipo: Mapped[str] = mapped_column(String(40))
+    descricao: Mapped[str] = mapped_column(String(2000))
+    aberta_por_membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    aberta_por_usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    aberta_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolucao: Mapped[str | None] = mapped_column(String(2000))
+    encerrada_por_usuario_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
+    encerrada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    registro: Mapped[Registro] = relationship(back_populates='ocorrencias')
+    aberta_por: Mapped[Membro] = relationship(foreign_keys=[aberta_por_membro_id])
+    aberta_por_usuario: Mapped[Usuario] = relationship(foreign_keys=[aberta_por_usuario_id])
+    encerrada_por: Mapped[Usuario | None] = relationship(foreign_keys=[encerrada_por_usuario_id])
+
+
 class ComprovanteRegistro(Base):
     """Arquivo anexado no pós-registro: recibo do armazém, comprovante de pagamento."""
 
@@ -288,7 +354,9 @@ class Envelope(Base):
     __table_args__ = (UniqueConstraint('registro_id', 'versao'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    registro_id: Mapped[int] = mapped_column(ForeignKey('registro.id'))
+    # Envelope do registro (contrato + CPR) ou de um pedido (aditivo ou distrato): um dos dois
+    registro_id: Mapped[int | None] = mapped_column(ForeignKey('registro.id'))
+    pedido_id: Mapped[int | None] = mapped_column(ForeignKey('pedido.id'))
     versao: Mapped[int]
     situacao: Mapped[SituacaoEnvelope] = mapped_column(
         Enum(SituacaoEnvelope, native_enum=False, length=20), default=SituacaoEnvelope.ABERTO
@@ -297,7 +365,8 @@ class Envelope(Base):
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     encerrado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    registro: Mapped[Registro] = relationship(back_populates='envelopes')
+    registro: Mapped[Registro | None] = relationship(back_populates='envelopes')
+    pedido: Mapped['Pedido | None'] = relationship(back_populates='envelope')
     documentos: Mapped[list['Documento']] = relationship(back_populates='envelope', order_by='Documento.id')
     assinaturas: Mapped[list['Assinatura']] = relationship(back_populates='envelope', order_by='Assinatura.id')
 
@@ -308,6 +377,8 @@ class Envelope(Base):
 class TipoDocumento(enum.StrEnum):
     CONTRATO = 'contrato'
     CPR = 'cpr'
+    ADITIVO = 'aditivo'
+    DISTRATO = 'distrato'
 
 
 class Documento(Base):
@@ -344,6 +415,7 @@ class Assinatura(Base):
 
     @property
     def documentos(self) -> list[TipoDocumento]:
+        """Do envelope do registro. No aditivo ou distrato, todos assinam o documento único do pedido."""
         # O corretor é interveniente só no contrato, não na CPR (pendência 1.45)
         if self.papel == PapelNoRegistro.CORRETOR:
             return [TipoDocumento.CONTRATO]
@@ -525,6 +597,8 @@ class TipoEmail(enum.StrEnum):
     REGISTRO_B3 = 'registro_b3'
     CADASTRO_CONVITE = 'cadastro_convite'
     CADASTRO_VINCULO = 'cadastro_vinculo'
+    REGISTRO_PEDIDO = 'registro_pedido'
+    REGISTRO_OCORRENCIA = 'registro_ocorrencia'
     REGISTRO_ENTREGA = 'registro_entrega'
     REGISTRO_PAGAMENTO = 'registro_pagamento'
     REGISTRO_LIQUIDACAO = 'registro_liquidacao'

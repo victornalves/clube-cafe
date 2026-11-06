@@ -430,3 +430,15 @@ Telas 10b, 24, 26 e 27, com as variações assumidas nos mockups enquanto as pen
 - **Baixa na B3:** automática, pelo simulador (`baixar`), num job a cada 5 segundos; fora do ar, tenta de novo a cada minuto.
 - A **amostra** (tela 25) fica para quando houver árbitros: entra entre a entrega e o pagamento.
 
+### Ajustes e saídas do contrato (05/11/2026)
+
+Telas 23, 28, 29, 30 e 31, com as variações assumidas nos mockups.
+
+- **Pedido** (tabela `pedido`), com um rito só para quatro casos: uma parte propõe, quem assina pela outra aceita ou recusa, e, aceito, todos os que assinam pelas partes assinam o aditivo ou o distrato (envelope do pedido, com PDF simulado). Só um pedido em andamento por registro; quem propôs cancela enquanto não houver resposta. Vale com o contrato registrado, antes da entrega.
+  - **Liquidação antecipada (28):** novo mês antes do combinado, mesmo preço e armazém.
+  - **Prorrogação ou ajuste (29):** prazo, armazém e quantidade (até ±5%, tolerância de exemplo).
+  - **Troca de partes (23):** só do comprador, por aditivo; quem entra assina e passa a ver o registro, quem sai continua vendo o histórico. Trocar o vendedor muda o emitente da CPR, então fica como distrato e registro novo.
+  - **Distrato (30):** valor pela diferença de mercado vezes a quantidade, pago fora da plataforma. Assinado, o registro fica **Distratado** e a CPR é baixada na B3 pelo mesmo job da liquidação.
+- **Aditamento na B3 fora do MVP:** o aditivo muda o contrato na plataforma; a CPR registrada não muda, e o aditivo diz isso.
+- **Ocorrência (31):** vendedor ou comprador informa o problema (tipos por lado), com descrição e anexos, a partir do mês de entrega. Enquanto aberta, o membro vê "Em ocorrência" e as ações de entrega, pagamento, liquidação e pedidos ficam travadas. O backoffice vê as ocorrências no topo de *Pendências* e encerra com a resolução (acordo ou encaminhamento à arbitragem).
+

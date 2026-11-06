@@ -16,6 +16,8 @@ COR_VISAO_MEMBRO = {
     'Entregue': 'teal-8',
     'Pago': 'teal-8',
     'Liquidado': 'dark',
+    'Distratado': 'grey-7',
+    'Em ocorrência': 'negative',
     'Cancelado': 'grey-5',
 }
 
@@ -24,7 +26,7 @@ def selo_estado(estado: Estado, interno: bool = False, texto: str | None = None)
     """`texto` troca o rótulo (o selo personalizado da parte); a cor continua a do estado."""
     visao = VISAO_MEMBRO[estado]
     texto = texto or (NOME_INTERNO[estado] if interno else visao)
-    ui.badge(texto, color=COR_VISAO_MEMBRO[visao]).classes('text-body2 q-px-sm')
+    ui.badge(texto, color=COR_VISAO_MEMBRO.get(texto, COR_VISAO_MEMBRO[visao])).classes('text-body2 q-px-sm')
 
 
 def notificar_erros(fn: Callable[[], None]) -> bool:

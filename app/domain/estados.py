@@ -25,6 +25,7 @@ class Estado(enum.StrEnum):
     PAGO = 'pago'
     LIQUIDADO = 'liquidado'  # as duas partes confirmaram; falta a baixa na B3
     BAIXADO = 'baixado'  # baixa da CPR confirmada pela B3
+    DISTRATADO = 'distratado'  # desfeito de comum acordo (tela 30); a CPR é baixada na B3
     CANCELADO = 'cancelado'
 
 
@@ -71,6 +72,7 @@ TRANSICOES = [
     _t('confirmar_pagamento', {E.ENTREGUE}, E.PAGO, Quem.PARTE, 'Tela 26'),
     _t('liquidar', {E.PAGO}, E.LIQUIDADO, Quem.SISTEMA, 'Tela 27, pendência 1.70'),
     _t('baixar_b3', {E.LIQUIDADO}, E.BAIXADO, Quem.SISTEMA, 'Pendências 1.70, 2.10'),
+    _t('distratar', {E.REGISTRADO}, E.DISTRATADO, Quem.SISTEMA, 'Tela 30, pendências 1.41, 2.26'),
 ]
 _POR_ACAO = {t.acao: t for t in TRANSICOES}
 
@@ -91,6 +93,7 @@ VISAO_MEMBRO = {
     E.PAGO: 'Pago',
     E.LIQUIDADO: 'Liquidado',
     E.BAIXADO: 'Liquidado',
+    E.DISTRATADO: 'Distratado',
     E.CANCELADO: 'Cancelado',
 }
 
@@ -110,6 +113,7 @@ NOME_INTERNO = {
     E.PAGO: 'Pago',
     E.LIQUIDADO: 'Liquidado, baixa pendente',
     E.BAIXADO: 'Baixado na B3',
+    E.DISTRATADO: 'Distratado',
     E.CANCELADO: 'Cancelado',
 }
 

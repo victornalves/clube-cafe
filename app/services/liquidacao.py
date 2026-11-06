@@ -80,7 +80,13 @@ def faltam_confirmar(registro: Registro) -> list[Membro]:
     return [m for m in (registro.vendedor, registro.comprador) if m.id not in feitos]
 
 
+def _sem_ocorrencia(registro: Registro):
+    if registro.ocorrencia_aberta():
+        raise ErroDeNegocio('Há uma ocorrência aberta: o contrato fica parado até o backoffice encerrar.')
+
+
 def _como_vendedor(s: Session, usuario: Usuario, registro: Registro, acao: str) -> Membro:
+    _sem_ocorrencia(registro)
     eu = membros.do_usuario(s, usuario)
     if eu.id != registro.vendedor_id:
         raise ErroDeNegocio(f'Só o vendedor {acao}.')
@@ -202,6 +208,7 @@ def confirmar_liquidacao(s: Session, usuario: Usuario, registro_id: int) -> Regi
     registro = registros.obter(s, usuario, registro_id)
     if registro.estado != Estado.PAGO:
         raise ErroDeNegocio('A liquidação é confirmada depois da entrega e do pagamento.')
+    _sem_ocorrencia(registro)
     vinculo = membros.vinculo_ativo(s, usuario)
     eu = vinculo.membro
     if eu.id not in (registro.vendedor_id, registro.comprador_id):

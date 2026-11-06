@@ -22,6 +22,8 @@ from app.ui.componentes import bloco, notificar_erros
 from app.ui.tema import aviso_simulado, usuario_logado
 
 POS_REGISTRO = (Estado.REGISTRADO, Estado.ENTREGUE, Estado.PAGO, Estado.LIQUIDADO, Estado.BAIXADO)
+# Tudo o que já passou pela B3: o caminho normal e o distrato
+COM_REGISTRO = (*POS_REGISTRO, Estado.DISTRATADO)
 ETAPAS = [
     ('Entrega', Estado.ENTREGUE),
     ('Pagamento', Estado.PAGO),
@@ -100,11 +102,29 @@ def _situacao(registro: Registro):
 
 def painel(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None):
     """Bloco de entrega e liquidação. Sem usuário (backoffice), só leitura."""
+    from app.ui.membro.pedidos import outras_acoes
+
+    if registro.estado == Estado.DISTRATADO:
+        distrato = next((p for p in reversed(registro.pedidos) if p.tipo == 'distrato' and p.situacao == 'assinado'),
+                        None)  # fmt: skip
+        with bloco('Contrato distratado'):
+            if distrato:
+                ui.label(f'Desfeito de comum acordo pelo distrato {distrato.numero}, assinado em '
+                         f'{distrato.concluido_em.astimezone():%d/%m/%Y}.').classes('text-body2')  # fmt: skip
+            baixa = (f'Baixa da CPR confirmada pela B3 em {registro.baixado_em.astimezone():%d/%m/%Y %H:%M}.'
+                     if registro.baixado_em else 'A Câmara pediu a baixa da CPR na B3.')  # fmt: skip
+            ui.label(baixa).classes('text-body2')
+        return
     with bloco('Entrega e liquidação'):
         _etapas(registro)
         _situacao(registro)
         ui.separator()
-        _acao(usuario, registro, vinculo)
+        if registro.ocorrencia_aberta():
+            ui.label('Contrato parado: há uma ocorrência aberta.').classes('text-body2 text-negative w-full text-right')
+        else:
+            _acao(usuario, registro, vinculo)
+        if usuario and vinculo:
+            outras_acoes(usuario, registro, vinculo)
 
 
 def _acao(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None):

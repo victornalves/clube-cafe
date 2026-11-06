@@ -59,7 +59,10 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0010 | Entregue, metade paga | Helena, pela cooperativa, confirma o saldo e o contrato fica pago (tela 26) |
 | CRTC-2026-0011 | Pago, a Tostado já confirmou | José confirma a liquidação; em segundos, a baixa sai na B3 simulada (tela 27) |
 | CRTC-2026-0012 | Liquidado e baixado | O ciclo completo, da criação à baixa, na linha do tempo |
-| CRTC-2026-0013 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
+| CRTC-2026-0013 | Pedido de prorrogação aguardando resposta | Cláudia F., pela Monte Verde, aceita; as duas partes assinam o aditivo e o prazo muda (tela 29) |
+| CRTC-2026-0014 | Distrato em assinatura | A cooperativa já assinou; Rodrigo e Fernanda, da Tostado, assinam e a CPR é baixada (tela 30) |
+| CRTC-2026-0015 | Em ocorrência | A Café Aurora informou café diferente do combinado; o backoffice encerra em *Pendências* (tela 31) |
+| CRTC-2026-0016 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 
 Armazéns: cinco credenciados, em três regiões. O Armazém Geral Franca está **suspenso**, então a Mogiana não aparece no formulário do registro; reativá-lo em *Cadastros › Armazéns credenciados* traz a região de volta.
 

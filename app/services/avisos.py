@@ -46,7 +46,15 @@ def _contrato(registro: Registro) -> str:
     return f'{registro.vendedor.nome} vende a {registro.comprador.nome} {_objeto(registro)}'
 
 
-def _enviar(s: Session, tipo: TipoEmail, registro: Registro, para: Usuario, assunto: str, corpo: str, rotulo: str):
+def _enviar(
+    s: Session,
+    tipo: TipoEmail,
+    registro: Registro,
+    para: Usuario,
+    assunto: str,
+    corpo: str,
+    rotulo: str = 'Ver o registro',
+):
     emails.enviar(
         s,
         tipo,
@@ -183,3 +191,74 @@ def baixado(s: Session, registro: Registro):
     _para_todos(
         s, TipoEmail.REGISTRO_LIQUIDACAO, registro, f'Registro {registro.numero}: baixa confirmada na B3', corpo
     )
+
+
+# Ajustes e saídas (telas 23, 28 a 31)
+
+
+def _pedido(p) -> tuple[str, str]:
+    from app.services import pedidos
+
+    return pedidos.ROTULO[p.tipo], pedidos.resumo(p)
+
+
+def pedido_proposto(s: Session, p, outra: Membro):
+    rotulo, texto = _pedido(p)
+    motivo = f' Motivo: {p.motivo}' if p.motivo else ''
+    corpo = (
+        f'{p.proposto_por.nome} propôs {rotulo.lower()} no registro {p.registro.numero} ({p.numero}): {texto}.{motivo} '
+        f'Quem assina por {outra.nome} aceita ou recusa na plataforma.'
+    )
+    for v in outra.signatarios():
+        _enviar(s, TipoEmail.REGISTRO_PEDIDO, p.registro, v.usuario, f'{p.numero}: {rotulo.lower()} proposto',
+                corpo, 'Responder ao pedido')  # fmt: skip
+
+
+def pedido_respondido(s: Session, p):
+    rotulo, texto = _pedido(p)
+    registro = p.registro
+    if p.situacao == 'recusado':
+        motivo = f' Motivo: {p.motivo_recusa}' if p.motivo_recusa else ''
+        corpo = f'O pedido {p.numero} ({rotulo.lower()}: {texto}) foi recusado.{motivo} O contrato segue como estava.'
+        for v in p.proposto_por.signatarios():
+            _enviar(s, TipoEmail.REGISTRO_PEDIDO, registro, v.usuario, f'{p.numero}: pedido recusado', corpo)
+        return
+    documento = 'o distrato' if p.tipo == 'distrato' else 'o aditivo'
+    corpo = (
+        f'O pedido {p.numero} ({rotulo.lower()}: {texto}) foi aceito. Agora todos os que assinam pelas partes '
+        f'assinam {documento} na plataforma.'
+    )
+    for a in p.envelope.assinaturas:
+        _enviar(s, TipoEmail.REGISTRO_PEDIDO, registro, a.usuario, f'{p.numero}: assine {documento}', corpo,
+                'Abrir e assinar')  # fmt: skip
+
+
+def pedido_assinado(s: Session, p):
+    rotulo, texto = _pedido(p)
+    efeito = (
+        'O contrato está distratado e a Câmara pediu a baixa da CPR na B3.'
+        if p.tipo == 'distrato'
+        else 'A mudança já vale no contrato.'
+    )
+    corpo = f'{rotulo} {p.numero} assinado por todos no registro {p.registro.numero}: {texto}. {efeito}'
+    for pessoa in {a.usuario_id: a.usuario for a in p.envelope.assinaturas}.values():
+        _enviar(s, TipoEmail.REGISTRO_PEDIDO, p.registro, pessoa, f'{p.numero}: assinado', corpo)
+
+
+def ocorrencia_aberta(s: Session, registro: Registro, o):
+    from app.services.ocorrencias import ROTULO
+
+    corpo = (
+        f'{o.aberta_por.nome} informou um problema no registro {registro.numero}: {ROTULO[o.tipo].lower()}. '
+        f'"{o.descricao}" O backoffice da Câmara fala com as duas partes em até 2 dias úteis e tenta um acordo; sem '
+        'acordo, a disputa vai para a arbitragem prevista no contrato. Até lá, o contrato fica parado.'
+    )
+    _para_todos(s, TipoEmail.REGISTRO_OCORRENCIA, registro, f'Registro {registro.numero}: problema informado', corpo)
+
+
+def ocorrencia_encerrada(s: Session, registro: Registro, o):
+    corpo = (
+        f'O backoffice da Câmara encerrou a ocorrência do registro {registro.numero}: {o.resolucao} '
+        'O contrato volta a seguir o caminho normal.'
+    )
+    _para_todos(s, TipoEmail.REGISTRO_OCORRENCIA, registro, f'Registro {registro.numero}: ocorrência encerrada', corpo)

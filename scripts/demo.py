@@ -17,9 +17,10 @@ from weasyprint import HTML
 from app.config import config
 from app.db import engine, sessao
 from app.domain.models import Atuacao, Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
-from app.services import adesao, b3, envelopes, liquidacao, registros
+from app.services import adesao, b3, envelopes, liquidacao, ocorrencias, pedidos, registros
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DadosRepresentante
 from app.services.liquidacao import DadosEntrega, DadosPagamento
+from app.services.pedidos import DadosPedido
 from app.services.registros import DadosObjeto, DadosPartes
 from scripts import seed
 
@@ -207,7 +208,38 @@ def montar():
         liquidacao.confirmar_liquidacao(s, c.como('paulo', 'aurora'), r.id)
         b3.processar_liquidados(s)
 
-        # 13. Aguardando assinaturas, por último, para a janela começar a contar agora.
+        # Ajustes e saídas: entrega daqui a 3 meses
+        adiante = (hoje.replace(day=1) + timedelta(days=95)).replace(day=1)
+        depois = dict(mes=adiante.month, ano=adiante.year)
+
+        # 13. José pediu prorrogação de um mês; a Monte Verde (Cláudia F.) aceita ou recusa ao vivo
+        r = c.rascunho('jose', V, 'jose', 'monteverde', **c.objeto(900, '1560', *sul, **depois))
+        c.envelope(r, 'jose', 'jose', 'monteverde')
+        c.b3('sucesso')
+        prorroga = (adiante + timedelta(days=32)).replace(day=1)
+        pedidos.propor(s, c.como('jose', 'jose'), r.id,
+                       DadosPedido('ajuste', 'Chuva atrasou a colheita na região.', entrega_mes=prorroga.month,
+                                   entrega_ano=prorroga.year))  # fmt: skip
+
+        # 14. Distrato aceito pela Tostado, já assinado pela cooperativa; Rodrigo e Fernanda assinam ao vivo
+        r = c.rascunho('helena', V, 'cooperativa', 'tostado', **c.objeto(350, '1490', *tres_pontas, **depois))
+        c.envelope(r, 'helena', 'cooperativa', 'tostado')
+        c.b3('sucesso')
+        distrato = pedidos.propor(s, c.como('helena', 'cooperativa'), r.id,
+                                  DadosPedido('distrato', 'Quebra de safra pela geada.', preco_referencia=Decimal(1560),
+                                              quem_paga='vendedor'))  # fmt: skip
+        pedidos.responder(s, c.como('rodrigo', 'tostado'), distrato.id, aceitar=True)
+        pedidos.assinar(s, c.como('helena', 'cooperativa'), distrato.id)
+
+        # 15. Entregue, e a Café Aurora informou café diferente do combinado: o backoffice encerra ao vivo
+        r = c.rascunho('jose', V, 'jose', 'aurora', **c.objeto(300, '1530', *sul, **neste_mes))
+        c.envelope(r, 'jose', 'jose', 'aurora')
+        c.b3('sucesso')
+        c.entregar(r, 'jose', 'jose')
+        ocorrencias.abrir(s, c.como('paulo', 'aurora'), r.id, 'cafe_diferente',
+                          'A amostra retirada no armazém veio com bebida rio, e o contrato é de bebida dura.')  # fmt: skip
+
+        # 16. Aguardando assinaturas, por último, para a janela começar a contar agora.
         #    José e Fernanda já assinaram; Rodrigo (o outro da Tostado) e Rogério (corretor) assinam ao vivo
         r = c.rascunho('rogerio', CO, 'jose', 'tostado', 'rogerio', **c.objeto(2000, '1395', *sul, 12, ANO - 1))
         c.envelope(r, 'rogerio', 'jose')

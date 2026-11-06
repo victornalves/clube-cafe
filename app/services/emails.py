@@ -22,6 +22,8 @@ ROTULO_TIPO = {
     TipoEmail.REGISTRO_ENTREGA: 'Registro · entrega',
     TipoEmail.REGISTRO_PAGAMENTO: 'Registro · pagamento',
     TipoEmail.REGISTRO_LIQUIDACAO: 'Registro · liquidação',
+    TipoEmail.REGISTRO_PEDIDO: 'Registro · ajuste ou distrato',
+    TipoEmail.REGISTRO_OCORRENCIA: 'Registro · ocorrência',
     TipoEmail.CADASTRO_CONVITE: 'Cadastro · criar senha',
     TipoEmail.CADASTRO_VINCULO: 'Cadastro · novo vínculo',
 }

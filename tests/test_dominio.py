@@ -21,6 +21,7 @@ def test_membro_ve_a_versao_simplificada():
         'Entregue',
         'Pago',
         'Liquidado',
+        'Distratado',
         'Cancelado',
     }
     # A baixa na B3 é assunto do backoffice: para o membro, liquidado é liquidado

@@ -15,8 +15,10 @@ from app.domain.models import (
     Assinatura,
     Envelope,
     Membro,
+    Ocorrencia,
     Papel,
     PapelNoRegistro,
+    Pedido,
     Registro,
     SituacaoArmazem,
     Usuario,
@@ -61,14 +63,44 @@ def _visiveis(s: Session, usuario: Usuario) -> Select:
         selectinload(Registro.pagamentos),
         selectinload(Registro.aceites).selectinload(AceiteRegistro.usuario),
         selectinload(Registro.comprovantes),
+        selectinload(Registro.ocorrencias).selectinload(Ocorrencia.aberta_por),
+        *(
+            selectinload(Registro.pedidos).selectinload(rel)
+            for rel in (
+                Pedido.proposto_por,
+                Pedido.proposto_por_usuario,
+                Pedido.entra,
+                Pedido.sai,
+                Pedido.respondido_por,
+            )
+        ),
+        selectinload(Registro.pedidos)
+        .selectinload(Pedido.envelope)
+        .selectinload(Envelope.assinaturas)
+        .selectinload(Assinatura.usuario),
+        selectinload(Registro.pedidos)
+        .selectinload(Pedido.envelope)
+        .selectinload(Envelope.assinaturas)
+        .selectinload(Assinatura.membro),
+        selectinload(Registro.pedidos).selectinload(Pedido.envelope).selectinload(Envelope.documentos),
     )
     if usuario.papel == Papel.OPERADOR:
         return consulta
     # Membro: vê os registros do membro em nome de quem está operando. O rascunho, só quem o criou;
     # as outras partes (e os colegas da mesma empresa), depois que o envelope chegou até elas.
     membro_id = membros.do_usuario(s, usuario).id
+    # Troca de partes: quem entra vê o registro desde a assinatura do aditivo; quem saiu continua vendo o histórico
+    na_troca = Registro.id.in_(
+        select(Pedido.registro_id).where(
+            or_(Pedido.entra_membro_id == membro_id, Pedido.sai_membro_id == membro_id),
+            Pedido.situacao.in_(['em_assinatura', 'assinado']),
+        )
+    )
     e_parte = or_(
-        Registro.vendedor_id == membro_id, Registro.comprador_id == membro_id, Registro.corretor_id == membro_id
+        Registro.vendedor_id == membro_id,
+        Registro.comprador_id == membro_id,
+        Registro.corretor_id == membro_id,
+        na_troca,
     )
     return consulta.where(e_parte, or_(Registro.autor_id == usuario.id, Registro.enviado_as_partes_em.is_not(None)))
 

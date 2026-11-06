@@ -21,8 +21,9 @@ from app.domain.models import (
 from app.services import documentos, envelopes, membros, registros
 from app.services.erros import NaoEncontrado
 from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado
-from app.ui.membro.liquidacao import POS_REGISTRO
+from app.ui.membro.liquidacao import COM_REGISTRO
 from app.ui.membro.liquidacao import painel as painel_liquidacao
+from app.ui.membro.pedidos import blocos as blocos_pedidos
 from app.ui.tema import titulo_pagina, usuario_logado
 
 PAPEL = {
@@ -186,7 +187,7 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
             else:
                 ui.label('Quem criou o registro decide se reabre a janela ou cancela.').classes('text-grey-8')
 
-    elif registro.estado in POS_REGISTRO:
+    elif registro.estado in COM_REGISTRO:
         with bloco('Registrado na B3'):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('verified', color='primary', size='md')
@@ -225,8 +226,11 @@ def _linha_do_tempo(usuario: Usuario, registro: Registro):
 def _retrato(registro: Registro) -> tuple:
     """O que, mudando em outra tela (assinatura, pagamento, aceite), pede para recarregar esta."""
     env = envelopes.atual(registro)
+    pedido = registro.pedido_aberto()
     return (registro.estado, env.versao if env else 0, len(env.pendentes()) if env else 0,
-            len(registro.pagamentos), len(registro.aceites))  # fmt: skip
+            len(registro.pagamentos), len(registro.aceites), len(registro.ocorrencias),
+            registro.ocorrencia_aberta() is None, len(registro.pedidos), pedido.situacao if pedido else None,
+            len(pedido.envelope.pendentes()) if pedido and pedido.envelope else 0)  # fmt: skip
 
 
 def detalhe(usuario: Usuario, registro: Registro):
@@ -244,8 +248,9 @@ def detalhe(usuario: Usuario, registro: Registro):
         selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id, usuario.id))
 
     _painel_envelope(usuario, registro, eu.id)
-    if registro.estado in POS_REGISTRO:
+    if registro.estado in COM_REGISTRO:
         painel_liquidacao(usuario, registro, vinculo)
+        blocos_pedidos(usuario, registro, vinculo)
     _linha_do_tempo(usuario, registro)
     detalhes_registro(registro)
 

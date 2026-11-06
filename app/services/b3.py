@@ -15,7 +15,7 @@ from app.domain import b3, prazos
 from app.domain.b3 import RespostaB3
 from app.domain.estados import Estado, Quem
 from app.domain.models import CprNaB3Simulada, EnvioB3, Papel, Registro, SimuladorB3, Usuario
-from app.services import avisos, envelopes, registros
+from app.services import avisos, envelopes, eventos, registros
 from app.services.erros import ErroDeNegocio, exigir_papel
 from app.services.registros import transicionar
 
@@ -176,10 +176,13 @@ INTERVALO_BAIXA = timedelta(minutes=1)
 
 
 def processar_liquidados(s: Session, agora: datetime | None = None) -> int:
-    """Job do sistema: pede a baixa das CPRs liquidadas. Fora do ar, tenta de novo a cada minuto."""
+    """Job do sistema: pede a baixa das CPRs liquidadas ou distratadas. Fora do ar, tenta de novo a cada minuto."""
     agora = agora or datetime.now(UTC)
     baixados = 0
-    for registro in s.scalars(select(Registro).where(Registro.estado == Estado.LIQUIDADO)).all():
+    pendentes = select(Registro).where(
+        (Registro.estado == Estado.LIQUIDADO) | ((Registro.estado == Estado.DISTRATADO) & Registro.baixado_em.is_(None))
+    )
+    for registro in s.scalars(pendentes).all():
         ultima = s.scalar(
             select(func.max(EnvioB3.momento)).where(EnvioB3.registro_id == registro.id, EnvioB3.operacao == 'baixa')
         )
@@ -190,10 +193,12 @@ def processar_liquidados(s: Session, agora: datetime | None = None) -> int:
              resultado='sucesso' if resposta.sucesso else 'transitorio')  # fmt: skip
         if resposta.sucesso:
             registro.baixado_em = agora
-            transicionar(
-                s, registro, 'baixar_b3', Quem.SISTEMA, autor=None,
-                descricao=f'Baixa da CPR confirmada pela B3 ({registro.numero_controle_b3}). Contrato encerrado',
-            )  # fmt: skip
+            descricao = f'Baixa da CPR confirmada pela B3 ({registro.numero_controle_b3}). Contrato encerrado'
+            if registro.estado == Estado.LIQUIDADO:
+                transicionar(s, registro, 'baixar_b3', Quem.SISTEMA, autor=None, descricao=descricao)
+            else:  # distratado: continua distratado, agora com a baixa
+                eventos.registrar(s, autor=None, tipo='baixa_distrato', entidade='registro', entidade_id=registro.id,
+                                  descricao=descricao)  # fmt: skip
             avisos.baixado(s, registro)
             baixados += 1
     return baixados

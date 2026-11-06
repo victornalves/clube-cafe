@@ -64,6 +64,10 @@ def contexto(registro: Registro, emissao: date) -> dict:
     }
 
 
+def renderizar(modelo: str, contexto: dict) -> bytes:
+    return HTML(string=_jinja.get_template(modelo).render(contexto)).write_pdf()
+
+
 def gerar_pdf(tipo: TipoDocumento, registro: Registro, emissao: date) -> bytes:
     html = _jinja.get_template(f'{tipo.value}.html').render(contexto(registro, emissao))
     return HTML(string=html).write_pdf()
@@ -83,6 +87,10 @@ def obter_pdf(s: Session, usuario: Usuario, documento_id: int) -> tuple[Document
     if documento is None:
         raise NaoEncontrado
     envelope = s.get(Envelope, documento.envelope_id)
+    if envelope.pedido_id:
+        # Aditivo ou distrato: quem vê o registro vê o pedido (inclusive quem entra numa troca de partes)
+        registros.obter(s, usuario, envelope.pedido.registro_id)
+        return documento, f'{documento.tipo.value.capitalize()} {envelope.pedido.numero}.pdf'
     registro = registros.obter(s, usuario, envelope.registro_id)
     nome = 'Contrato' if documento.tipo == TipoDocumento.CONTRATO else 'CPR'
     return documento, f'{nome} {registro.numero} v{envelope.versao}.pdf'
