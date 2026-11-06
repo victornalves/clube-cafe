@@ -41,6 +41,8 @@ services:
       - "443:443"
     environment:
       DOMINIO: ${DOMINIO}
+      BASIC_AUTH_USUARIO: ${BASIC_AUTH_USUARIO}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH}  # bcrypt em base64: sem "$" para o compose interpolar
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

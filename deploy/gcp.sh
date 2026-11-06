@@ -56,8 +56,20 @@ FIM
   chmod 600 deploy/.env.prod
 }
 
+basic_auth() {
+  # Usuário e senha do basic auth do Caddy; o Caddy só recebe o hash bcrypt (base64, sem "$")
+  grep -q '^BASIC_AUTH_HASH=' deploy/.env.prod && return
+  local senha hash
+  senha=$(openssl rand -base64 12 | tr -d '/+=')
+  hash=$(uv run --quiet --no-project --with bcrypt python -c \
+    "import base64, bcrypt, sys; h = bcrypt.hashpw(sys.argv[1].encode(), bcrypt.gensalt(12)); print(base64.b64encode(h).decode())" "$senha")
+  printf 'BASIC_AUTH_USUARIO=camara\nBASIC_AUTH_SENHA=%s\nBASIC_AUTH_HASH=%s\n' "$senha" "$hash" >> deploy/.env.prod
+  echo "Basic auth criado: usuário camara, senha em deploy/.env.prod (BASIC_AUTH_SENHA)"
+}
+
 publicar() {
   env_prod
+  basic_auth
   [ -z "$(git status --porcelain -- app migrations scripts deploy Dockerfile pyproject.toml uv.lock alembic.ini)" ] \
     || { echo "Há mudanças sem commit no código: o deploy envia só o que está commitado."; exit 1; }
   git archive --format=tar.gz -o /tmp/clube-cafe.tar.gz HEAD

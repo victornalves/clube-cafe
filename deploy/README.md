@@ -32,6 +32,7 @@ Alerta de orçamento de **R$ 50/mês** no projeto, com aviso em 50%, 90% e 100%.
 
 ## Limitações conhecidas
 
+- **Basic auth na frente de tudo** (desde 06/11/2026): o Caddy pede usuário e senha antes de qualquer página, contra bots e curiosos. Usuário `camara`, senha em `BASIC_AUTH_SENHA` no `deploy/.env.prod`; o Caddy recebe só o hash (`BASIC_AUTH_HASH`, bcrypt em base64). O `publicar` gera os três se faltarem. Para trocar a senha, apague as três linhas `BASIC_AUTH_*` e publique de novo. Os links dos e-mails simulados também passam pelo basic auth: o navegador pede uma vez e lembra.
 - **Login de demonstração ligado** (`LOGIN_DEMO=true` em `deploy/.env.prod`, desde 05/11/2026): quem tiver o link entra como qualquer persona, inclusive a operadora. Para desligar, `LOGIN_DEMO=false` e republicar.
 - **1 GB de RAM**, com 2 GB de swap. Em uso, o app ocupa ~150 MB e o Postgres ~50 MB. O build é o momento mais pesado.
 - **Servidor nos EUA**: ~130 ms de latência do Brasil, e o NiceGUI faz uma ida e volta por interação. Perceptível, aceitável para demonstração.
