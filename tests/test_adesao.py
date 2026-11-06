@@ -5,7 +5,14 @@ import pytest
 from app.domain.adesao import SituacaoProposta as S
 from app.domain.models import Atuacao, EmailSimulado, Papel, TipoEmail
 from app.services import adesao, auth, emails
-from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DocumentoDeMembroAtivo
+from app.services.adesao import (
+    Arquivo,
+    DadosDecisao,
+    DadosProponente,
+    DadosProposta,
+    DadosRepresentante,
+    DocumentoDeMembroAtivo,
+)
 from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
 from tests import fabricas
 
@@ -244,10 +251,56 @@ def test_aprovacao_reaproveita_a_pessoa_que_ja_age_por_outra_empresa(s, operador
     ja_membro = fabricas.membro(s)
     pessoa = ja_membro.usuario
     p = assinada(
-        s, documento=fabricas.cnpj_valido(987), representante_nome=pessoa.nome, representante_cpf=pessoa.cpf,
-        email='empresa-nova@teste.com',
+        s, documento=fabricas.cnpj_valido(987), email='empresa-nova@teste.com',
+        representantes=[DadosRepresentante(pessoa.nome, pessoa.cpf, pessoa.email, 'Sócio')],
     )  # fmt: skip
     aprovar(s, operador, p)
     assert [v.usuario for v in p.membro.vinculos] == [pessoa]
     assert {v.membro for v in pessoa.vinculos} == {ja_membro, p.membro}
     assert emails.da_proposta(s, p.id)[-1].link == '/login'
+
+
+def test_empresa_com_dois_que_assinam(s, operador):
+    """Todos os que assinam pela empresa assinam a proposta; aprovada, cada um vira uma pessoa com vínculo."""
+    p = adesao.enviar_proposta(
+        s,
+        dados(
+            documento=fabricas.cnpj_valido(654), nome='Torrefação Serra Azul Ltda', email='contato@serra.com',
+            representantes=[
+                DadosRepresentante('Lia Campos', fabricas.cpf_valido(6541), 'lia@serra.com', 'Sócia-administradora'),
+                DadosRepresentante('Davi Campos', fabricas.cpf_valido(6542), 'davi@serra.com', 'Sócio'),
+            ],
+        ),
+    )  # fmt: skip
+    assert [(x.papel, x.nome) for x in p.signatarios] == [
+        ('candidato', 'Lia Campos'), ('candidato', 'Davi Campos'),
+        ('proponente_1', 'Helena Prado'), ('proponente_2', 'Raimundo Castilho'),
+    ]  # fmt: skip
+    assert {e.para_email for e in emails.da_proposta(s, p.id)} == {
+        'lia@serra.com',
+        'davi@serra.com',
+        'helena@teste.com',
+        'raimundo@teste.com',
+    }
+    for sig in p.signatarios[:3]:
+        adesao.assinar(s, sig.token)
+    assert p.situacao == S.AGUARDANDO_ASSINATURAS  # ainda falta o segundo proponente
+    adesao.assinar(s, p.signatarios[3].token)
+    assert p.situacao == S.EM_FILA_COMITE
+
+    aprovar(s, operador, p)
+    assert [(v.usuario.nome, v.funcao, v.assina) for v in p.membro.vinculos] == [
+        ('Lia Campos', 'Sócia-administradora', True), ('Davi Campos', 'Sócio', True),
+    ]  # fmt: skip
+    assert len(p.membro.termos_pendentes()) == 2  # cada um aceita os termos no primeiro acesso
+
+
+def test_empresa_sem_quem_assine_ou_com_cpf_repetido(s):
+    with pytest.raises(ErroDeNegocio, match='quem assina pela empresa'):
+        adesao.enviar_proposta(s, dados(documento=fabricas.cnpj_valido(655)))
+    rep = DadosRepresentante('Lia', fabricas.cpf_valido(6543), 'lia@x.com', 'Sócia')
+    with pytest.raises(ErroDeNegocio, match='CPF aparece duas vezes'):
+        adesao.enviar_proposta(
+            s, dados(documento=fabricas.cnpj_valido(655), representantes=[rep, DadosRepresentante(
+                'Lia 2', rep.cpf, 'lia2@x.com', 'Sócia')])
+        )  # fmt: skip

@@ -350,8 +350,6 @@ class PropostaAdesao(Base):
     cidade: Mapped[str] = mapped_column(String(100))
     uf: Mapped[str] = mapped_column(String(2))
     sacas_safra: Mapped[int | None]
-    representante_nome: Mapped[str | None] = mapped_column(String(200))
-    representante_cpf: Mapped[str | None] = mapped_column(String(11))
 
     assinaturas_vencem_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -374,15 +372,17 @@ class PropostaAdesao(Base):
     decidido_por: Mapped[Usuario | None] = relationship()
     membro: Mapped[Membro | None] = relationship()
 
-    def candidato(self) -> 'SignatarioProposta':
-        return next(s for s in self.signatarios if s.papel == 'candidato')
+    def candidatos(self) -> list['SignatarioProposta']:
+        """Quem assina pelo candidato: a própria pessoa (PF) ou todos os que assinam pela empresa (PJ)."""
+        return [s for s in self.signatarios if s.papel == 'candidato']
 
     def proponentes(self) -> list['SignatarioProposta']:
         return [s for s in self.signatarios if s.papel != 'candidato']
 
 
 class SignatarioProposta(Base):
-    """Candidato e os 2 proponentes. Cada um assina pelo próprio link, membro da Câmara ou não (pendência 1.27)."""
+    """Quem assina a proposta: o candidato (na PJ, cada pessoa que assina pela empresa) e os 2 proponentes.
+    Cada um assina pelo próprio link, membro da Câmara ou não (pendência 1.27)."""
 
     __tablename__ = 'signatario_proposta'
 
@@ -390,6 +390,8 @@ class SignatarioProposta(Base):
     proposta_id: Mapped[int] = mapped_column(ForeignKey('proposta_adesao.id'))
     papel: Mapped[str] = mapped_column(String(20))  # candidato | proponente_1 | proponente_2
     nome: Mapped[str] = mapped_column(String(200))
+    cpf: Mapped[str | None] = mapped_column(String(11))  # do candidato: vira a pessoa na aprovação
+    funcao: Mapped[str | None] = mapped_column(String(100))  # na PJ: sócio, diretor, procurador...
     email: Mapped[str] = mapped_column(String(254))
     telefone: Mapped[str | None] = mapped_column(String(20))
     token: Mapped[str] = mapped_column(String(64), unique=True)

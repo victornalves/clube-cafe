@@ -52,7 +52,8 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0007 | Rascunho pronto | Marta gera o envelope e a pré-validação barra: falta matrícula |
 | PROP-2026-0001 | Proposta pronta para o comitê | Relatório para a reunião, registrar a decisão, e o aprovado cria a senha e assina os termos pela caixa de e-mails |
 | PROP-2026-0002 | Proposta aguardando assinatura | O proponente de fora da Câmara assina pelo link, na caixa de e-mails |
-| PROP-2026-0003 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
+| PROP-2026-0003 | Proposta de empresa, 3 de 4 assinaturas | Lia já assinou pela Torrefação Serra Azul; falta o Davi, o outro sócio (assinatura conjunta) |
+| PROP-2026-0004 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
 | CRTC-2026-0008 | Rascunho pronto, do comprador | Bruno (Tostado, não assina) gera o envelope; Helena (como produtora) e os dois da Tostado assinam |
 | CRTC-2026-0009 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 

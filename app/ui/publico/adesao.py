@@ -8,7 +8,13 @@ from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta
 from app.domain.models import Atuacao, PropostaAdesao
 from app.services import adesao, auth, emails
-from app.services.adesao import Arquivo, DadosProponente, DadosProposta, DocumentoDeMembroAtivo
+from app.services.adesao import (
+    Arquivo,
+    DadosProponente,
+    DadosProposta,
+    DadosRepresentante,
+    DocumentoDeMembroAtivo,
+)
 from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
 from app.ui.componentes import notificar_erros
 from app.ui.tema import INICIO, aviso_simulado, entrar_como, layout_publico, titulo_pagina
@@ -40,6 +46,10 @@ def _upload(rotulo: str, ao_receber, multiplo: bool = False):
     ).props(f'accept={ACEITOS} flat bordered color=grey-2 text-color=primary').classes('w-full')  # fmt: skip
 
 
+def _representante() -> dict:
+    return {'nome': '', 'cpf': '', 'email': '', 'funcao': ''}
+
+
 def _secao(titulo: str, subtitulo: str | None = None):
     cartao = ui.card().classes('w-full')
     with cartao:
@@ -59,10 +69,12 @@ def propor():
 
 def formulario(conteudo):
     estado = {'corretor': False, 'cartas': [None, None], 'documentos': []}
+    representantes = [_representante()]
 
     titulo_pagina(
         'Propor adesão à Câmara',
-        'Sua proposta é avaliada pelo comitê de admissão, depois de você e dos seus 2 proponentes assinarem.',
+        'Sua proposta é avaliada pelo comitê de admissão, depois que você (ou todos os que assinam pela sua '
+        'empresa) e os seus 2 proponentes assinarem.',
     )
 
     with _secao('Quem está preenchendo'):
@@ -89,11 +101,32 @@ def formulario(conteudo):
             with ui.row().classes('w-full no-wrap gap-2'):
                 cidade = ui.input('Município').props('outlined').classes('col')
                 uf = ui.select(UFS, label='UF', value='MG').props('outlined').classes('w-24')
-        with ui.column().classes('w-full gap-0') as bloco_pj:
+        with ui.column().classes('w-full gap-2') as bloco_pj:
             ui.label('Quem assina pela empresa').classes('text-subtitle2 q-mt-sm')
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-                rep_nome = ui.input('Nome').props('outlined')
-                rep_cpf = ui.input('CPF').props('outlined')
+            ui.label(
+                'Todas as pessoas que assinam pela empresa, conforme o contrato social. Cada uma assina a proposta '
+                'e, depois de aprovada, todo contrato da empresa na Câmara.'
+            ).classes('text-caption text-grey-7')
+
+            @ui.refreshable
+            def lista_representantes():
+                for i, r in enumerate(representantes):
+                    with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-4 gap-4 w-full items-center'):
+                        ui.input('Nome').props('outlined').bind_value(r, 'nome')
+                        ui.input('CPF').props('outlined').bind_value(r, 'cpf')
+                        ui.input('E-mail').props('outlined type=email').bind_value(r, 'email')
+                        with ui.row().classes('no-wrap items-center gap-1'):
+                            ui.input('Função', placeholder='Sócio, diretor...').props('outlined').classes(
+                                'col'
+                            ).bind_value(r, 'funcao')
+                            if len(representantes) > 1:
+                                ui.button(icon='close', on_click=lambda i=i: (representantes.pop(i),
+                                          lista_representantes.refresh())).props('flat round dense color=grey-7')  # fmt: skip
+
+            lista_representantes()
+            ui.button('Mais alguém assina pela empresa', icon='person_add', on_click=lambda: (
+                representantes.append(_representante()), lista_representantes.refresh())).props(
+                'flat no-caps color=primary')  # fmt: skip
         bloco_pj.bind_visibility_from(
             documento, 'value', backward=lambda v: len(''.join(filter(str.isdigit, v or ''))) == 14
         )
@@ -140,8 +173,12 @@ def formulario(conteudo):
             uf=uf.value or '',
             propriedade=propriedade.value,
             sacas_safra=int(sacas.value) if sacas.value else None,
-            representante_nome=rep_nome.value,
-            representante_cpf=rep_cpf.value,
+            representantes=[
+                DadosRepresentante(r['nome'] or '', r['cpf'] or '', r['email'] or '', r['funcao'] or '')
+                for r in representantes
+            ]
+            if len(''.join(filter(str.isdigit, documento.value or ''))) == 14
+            else [],
             corretor_nome=corretor_nome.value if corretor else None,
             corretor_email=(corretor_email.value or '') if corretor else None,
             proponentes=[
@@ -178,7 +215,7 @@ def _resumo(proposta: PropostaAdesao) -> dict:
         'numero': proposta.numero,
         'nome': proposta.nome,
         'corretor': proposta.corretor_nome,
-        'signatarios': [(dominio.PAPEIS[s.papel], s.nome) for s in proposta.signatarios],
+        'signatarios': [(dominio.rotulo_papel(s.papel, s.funcao), s.nome) for s in proposta.signatarios],
     }
 
 
@@ -198,10 +235,10 @@ def enviada(p: dict):
                      'O corretor não assina por ele.')  # fmt: skip
         ui.label('Cada pessoa recebe um link por e-mail para assinar. Se um proponente recusar ou deixar o prazo '
                  'passar, a proposta não segue e o candidato pode refazê-la.')  # fmt: skip
-        ui.label('Com as 3 assinaturas, a proposta entra na fila do comitê de admissão, que se reúne uma vez por '
-                 'semana e pode aprovar, recusar ou pedir mais dados.')  # fmt: skip
+        ui.label('Com todas as assinaturas, a proposta entra na fila do comitê de admissão, que se reúne uma vez '
+                 'por semana e pode aprovar, recusar ou pedir mais dados.')  # fmt: skip
     if auth.login_demo_ligado():
-        aviso_simulado('Demonstração: nenhum e-mail sai de verdade. Os três links de assinatura estão na caixa de '
+        aviso_simulado('Demonstração: nenhum e-mail sai de verdade. Os links de assinatura estão na caixa de '
                        'e-mails simulada.')  # fmt: skip
         ui.button('Abrir a caixa de e-mails simulada', icon='inbox', on_click=lambda: ui.navigate.to('/emails')).props(
             'unelevated no-caps'
@@ -216,21 +253,22 @@ def assinar(token: str):
             with sessao() as s:
                 sig = adesao.abrir_para_assinar(s, token)
                 proposta = sig.proposta
-                outros = [x for x in proposta.signatarios if x.id != sig.id and x.papel != 'candidato']
+                # Na PF, o candidato já aparece na linha de cima; na PJ, os outros que assinam pela empresa entram
+                outros = [x for x in proposta.signatarios if x.id != sig.id and (x.papel != 'candidato' or x.funcao)]
                 carta = next((a for a in proposta.anexos if a.signatario_id == sig.id), None)
                 documentos = [a for a in proposta.anexos if a.tipo == 'documento']
         except NaoEncontrado:
             titulo_pagina('Link inválido', 'Confira se o endereço está completo.')
             return
 
-        papel = dominio.PAPEIS[sig.papel]
         titulo_pagina(
-            f'Assine a proposta de adesão · {proposta.numero}', f'{sig.nome}, você está como {papel.lower()}.'
+            f'Assine a proposta de adesão · {proposta.numero}',
+            f'{sig.nome}, você assina {dominio.como(sig.papel, sig.funcao)}.',
         )
         with _secao('O que você está assinando'):
             ui.label(f'Candidato: {proposta.nome} · {proposta.propriedade or "—"}, {proposta.cidade}/{proposta.uf}')
             for x in outros:
-                ui.label(f'{dominio.PAPEIS[x.papel]}: {x.nome}').classes('text-body2')
+                ui.label(f'{dominio.rotulo_papel(x.papel, x.funcao)}: {x.nome}').classes('text-body2')
             if proposta.corretor_nome:
                 ui.label(f'Preenchida por {proposta.corretor_nome}, corretor.').classes('text-body2 text-grey-8')
             if carta:
@@ -251,7 +289,8 @@ def assinar(token: str):
             return
 
         with _secao('Confirmar e assinar'):
-            texto = ('Confirmo os dados da minha proposta e assino por minha conta.' if sig.papel == 'candidato'
+            texto = ('Confirmo os dados da proposta da empresa e assino por ela.' if sig.funcao
+                     else 'Confirmo os dados da minha proposta e assino por minha conta.' if sig.papel == 'candidato'
                      else 'Li a minha carta de recomendação, confirmo que conheço o candidato e assino por minha conta.')  # fmt: skip
             confirmo = ui.checkbox(texto)
             aviso_simulado('Assinatura simulada. Na versão final, este passo abre o aplicativo do seu certificado '

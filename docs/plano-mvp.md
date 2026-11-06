@@ -405,4 +405,4 @@ Como ficou:
 - O envelope tem uma assinatura por pessoa: a empresa com 2 signatários tem 2 linhas, e a parte só conta como assinada com as duas. O selo diz de qual parte falta.
 - Pessoa nova cadastrada pelo backoffice nasce sem senha e recebe o link de primeiro acesso; pessoa existente recebe um aviso do novo vínculo. Passar alguém a assinar pede os termos de novo.
 - O backoffice cadastra pela página do membro (`/backoffice/membros/{id}`), com a lista de pessoas.
-- **Ainda não:** a proposta de adesão de PJ continua com uma pessoa só que assina pela empresa. Na aprovação, ela vira o primeiro vínculo; as outras entram pelo backoffice.
+- **Proposta de adesão de PJ:** lista todos os que assinam pela empresa (nome, CPF, e-mail, função). Todos assinam a proposta, e na aprovação cada um vira uma pessoa com vínculo; quem já é pessoa na Câmara (mesmo CPF) é reaproveitado e entra com a conta que tem. Quem só opera entra depois, pelo backoffice.

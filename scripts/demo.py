@@ -18,7 +18,7 @@ from app.config import config
 from app.db import engine, sessao
 from app.domain.models import Atuacao, Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
 from app.services import adesao, b3, envelopes, registros
-from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta
+from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DadosRepresentante
 from app.services.registros import DadosObjeto, DadosPartes
 from scripts import seed
 
@@ -209,6 +209,22 @@ def montar_propostas():
                       'Fazenda Boa Esperança', 'Varginha', 4500, [helena, raimundo],
                       corretor=('Rogério Pacheco Vilela', 'rogerio@membro.demo'))  # fmt: skip
         assinar(p, 0, 1)
+        # Empresa com 2 que assinam por ela: Lia já assinou, falta o Davi (assinatura conjunta)
+        p = adesao.enviar_proposta(
+            s,
+            DadosProposta(
+                nome='Torrefação Serra Azul Ltda', documento='41.736.250/0001-71', atuacao=Atuacao.TORREFADORA,
+                email='contato@serraazul.demo', telefone='(35) 3221-4400', cidade='Poços de Caldas', uf='MG',
+                propriedade='Torrefação Serra Azul', sacas_safra=3000,
+                representantes=[
+                    DadosRepresentante('Lia Campos Serra', '482.610.937-78', 'lia@serraazul.demo', 'Sócia-administradora'),
+                    DadosRepresentante('Davi Campos Serra', '593.827.146-00', 'davi@serraazul.demo', 'Sócio'),
+                ],
+                proponentes=[DadosProponente(n, e, '(35) 98877-1100', _carta(n, 'Torrefação Serra Azul'))
+                             for n, e in (jose, helena)],
+            ),
+        )  # fmt: skip
+        assinar(p, 0, 2, 3)
         # Em diligência
         p = _proposta(s, 'Ivonete Carla Resende', '402.918.576-20', 'ivonete@fazenda.demo', 'Fazenda Santa Clara',
                       'Três Pontas', 2200, [jose, raimundo])  # fmt: skip

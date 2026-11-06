@@ -51,6 +51,16 @@ class DadosProponente:
 
 
 @dataclass
+class DadosRepresentante:
+    """Uma pessoa que assina pela empresa candidata. Todas assinam a proposta e, aprovada, cada contrato."""
+
+    nome: str
+    cpf: str
+    email: str
+    funcao: str
+
+
+@dataclass
 class DadosProposta:
     nome: str
     documento: str
@@ -62,8 +72,7 @@ class DadosProposta:
     proponentes: list[DadosProponente]
     propriedade: str | None = None
     sacas_safra: int | None = None
-    representante_nome: str | None = None
-    representante_cpf: str | None = None
+    representantes: list[DadosRepresentante] = field(default_factory=list)  # só na PJ
     corretor_nome: str | None = None
     corretor_email: str | None = None
     documentos: list[Arquivo] = field(default_factory=list)
@@ -111,11 +120,29 @@ def _validar(dados: DadosProposta) -> list[str]:
         erros.append('CPF ou CNPJ inválido.')
     elif len(documento) not in (11, 14):
         erros.append('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).')
+    emails_vistos = {dados.email.strip().lower()}
     if len(documento) == 14:
-        if not (dados.representante_nome or '').strip():
+        if not dados.representantes:
             erros.append('Informe quem assina pela empresa.')
-        if not cpf_valido(dados.representante_cpf or ''):
-            erros.append('CPF de quem assina pela empresa inválido.')
+        cpfs, emails_reps = set(), set()
+        for i, r in enumerate(dados.representantes, start=1):
+            rotulo = f'Quem assina pela empresa ({(r.nome or "").strip() or i})'
+            cpf, email = so_digitos(r.cpf), (r.email or '').strip().lower()
+            if not (r.nome or '').strip():
+                erros.append(f'{rotulo}: informe o nome.')
+            if not cpf_valido(cpf):
+                erros.append(f'{rotulo}: CPF inválido.')
+            elif cpf in cpfs:
+                erros.append(f'{rotulo}: o CPF aparece duas vezes.')
+            if not email_valido(email):
+                erros.append(f'{rotulo}: e-mail inválido.')
+            elif email in emails_reps:
+                erros.append(f'{rotulo}: o e-mail aparece duas vezes.')
+            if not (r.funcao or '').strip():
+                erros.append(f'{rotulo}: informe a função na empresa.')
+            cpfs.add(cpf)
+            emails_reps.add(email)
+        emails_vistos |= emails_reps
     for campo, rotulo in [('nome', 'o nome ou a razão social'), ('cidade', 'o município')]:
         if not (getattr(dados, campo) or '').strip():
             erros.append(f'Informe {rotulo}.')
@@ -133,7 +160,6 @@ def _validar(dados: DadosProposta) -> list[str]:
     # Exatamente 2 proponentes, distintos entre si e do candidato (RN-101)
     if len(dados.proponentes) != 2:
         erros.append('Indique exatamente 2 proponentes.')
-    emails_vistos = {dados.email.strip().lower()}
     for i, p in enumerate(dados.proponentes, start=1):
         if not p.nome.strip():
             erros.append(f'Proponente {i}: informe o nome.')
@@ -196,11 +222,20 @@ def _transicionar(s, proposta: PropostaAdesao, acao: str, quem: QuemAdesao, desc
 
 
 def _email_assinatura(s: Session, proposta: PropostaAdesao, sig: SignatarioProposta):
-    if sig.papel == 'candidato':
+    if sig.papel == 'candidato' and proposta.tipo_pessoa == TipoPessoa.PJ:
+        quem = f', preenchida por {proposta.corretor_nome}, corretor,' if proposta.corretor_nome else ''
+        outros = [x.nome for x in proposta.candidatos() if x.id != sig.id]
+        junto = f' Assinam junto com você: {", ".join(outros)}.' if outros else ''
+        corpo = (
+            f'A proposta de adesão de {proposta.nome} à Câmara do Comércio de Café{quem} está pronta para assinar. '
+            f'Você assina pela empresa, como {(sig.funcao or "representante").lower()}.{junto} Depois de todas as '
+            'assinaturas, ela segue para o comitê de admissão.'
+        )
+    elif sig.papel == 'candidato':
         quem = f'por {proposta.corretor_nome}, corretor, ' if proposta.corretor_nome else ''
         corpo = (
             f'Sua proposta de adesão à Câmara do Comércio de Café foi preenchida {quem}e está pronta para você assinar. '
-            'Depois das 3 assinaturas (você e os 2 proponentes), ela segue para o comitê de admissão.'
+            'Depois de todas as assinaturas (a sua e a dos 2 proponentes), ela segue para o comitê de admissão.'
         )
     else:
         corpo = (
@@ -236,18 +271,24 @@ def enviar_proposta(s: Session, dados: DadosProposta) -> PropostaAdesao:
         cidade=dados.cidade.strip(),
         uf=dados.uf.strip().upper(),
         sacas_safra=dados.sacas_safra,
-        representante_nome=dados.representante_nome.strip() if pj else None,
-        representante_cpf=so_digitos(dados.representante_cpf or '') if pj else None,
         assinaturas_vencem_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
     )
-    candidato = SignatarioProposta(
-        papel='candidato',
-        nome=dados.representante_nome.strip() if pj else dados.nome.strip(),
-        email=proposta.email,
-        telefone=proposta.telefone,
-        token=_token(),
-    )
-    proposta.signatarios.append(candidato)
+    if pj:
+        # Assinatura conjunta: todos os que assinam pela empresa assinam a proposta
+        for r in dados.representantes:
+            proposta.signatarios.append(
+                SignatarioProposta(
+                    papel='candidato', nome=r.nome.strip(), email=r.email.strip().lower(), cpf=so_digitos(r.cpf),
+                    funcao=r.funcao.strip(), token=_token(),
+                )
+            )  # fmt: skip
+    else:
+        proposta.signatarios.append(
+            SignatarioProposta(
+                papel='candidato', nome=dados.nome.strip(), email=proposta.email, telefone=proposta.telefone,
+                cpf=documento, token=_token(),
+            )
+        )  # fmt: skip
     for i, p in enumerate(dados.proponentes, start=1):
         sig = SignatarioProposta(
             papel=f'proponente_{i}',
@@ -305,15 +346,18 @@ def assinar(s: Session, token: str) -> PropostaAdesao:
     proposta = sig.proposta
     sig.assinado_em = _agora()
     _evento(
-        s, proposta, 'assinatura_proposta', f'{sig.nome} assinou como {adesao.PAPEIS[sig.papel].lower()} (simulado)'
+        s,
+        proposta,
+        'assinatura_proposta',
+        f'{sig.nome} assinou {adesao.como(sig.papel, sig.funcao)} (simulado)',
     )
     if all(x.assinado_em for x in proposta.signatarios):
         _transicionar(s, proposta, 'completar_assinaturas', QuemAdesao.SISTEMA,
-                      'As 3 assinaturas estão reunidas: proposta na fila do comitê')  # fmt: skip
+                      'Todas as assinaturas estão reunidas: proposta na fila do comitê')  # fmt: skip
         emails.enviar(
             s, TipoEmail.ADESAO_FILA, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
             assunto=f'{proposta.numero}: proposta na fila do comitê de admissão',
-            corpo='As 3 assinaturas foram reunidas. O comitê de admissão se reúne uma vez por semana; '
+            corpo='Todas as assinaturas foram reunidas. O comitê de admissão se reúne uma vez por semana; '
             'você recebe outro e-mail com a decisão.',
         )  # fmt: skip
     return proposta
@@ -325,7 +369,7 @@ def recusar_assinatura(s: Session, token: str) -> PropostaAdesao:
     proposta = sig.proposta
     sig.recusado_em = _agora()
     _transicionar(s, proposta, 'recusar_assinatura', QuemAdesao.SIGNATARIO,
-                  f'{sig.nome} recusou assinar como {adesao.PAPEIS[sig.papel].lower()}')  # fmt: skip
+                  f'{sig.nome} recusou assinar {adesao.como(sig.papel, sig.funcao)}')  # fmt: skip
     emails.enviar(
         s, TipoEmail.ADESAO_NAO_SEGUIU, para_nome=proposta.nome, para_email=proposta.email, proposta_id=proposta.id,
         assunto=f'{proposta.numero}: a proposta não seguiu',
@@ -344,7 +388,9 @@ def expirar_vencidas(s: Session, agora: datetime | None = None) -> int:
         )
     ).all()
     for proposta in vencidas:
-        _transicionar(s, proposta, 'expirar', QuemAdesao.SISTEMA, 'O prazo de assinatura terminou sem as 3 assinaturas')
+        _transicionar(
+            s, proposta, 'expirar', QuemAdesao.SISTEMA, 'O prazo de assinatura terminou sem todas as assinaturas'
+        )
     return len(vencidas)
 
 
@@ -401,7 +447,7 @@ def conferencias(s: Session, proposta: PropostaAdesao) -> list[tuple[bool, str]]
         (duplicado is None, 'Nenhum membro ativo com este documento' if duplicado is None
          else f'Já existe membro ativo com este documento: {duplicado.nome}'),
         (all(sig.assinado_em for sig in proposta.signatarios),
-         'As 3 assinaturas reunidas' if all(sig.assinado_em for sig in proposta.signatarios)
+         f'As {len(proposta.signatarios)} assinaturas reunidas' if all(sig.assinado_em for sig in proposta.signatarios)
          else 'Faltam assinaturas'),
         (not externos, 'Os 2 proponentes são membros da Câmara' if not externos
          else f'Proponente de fora da Câmara: {", ".join(externos)}. Ponto de atenção para o comitê'),
@@ -513,25 +559,31 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
     return proposta
 
 
-def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
+def _pessoa_do_candidato(s: Session, sig: SignatarioProposta) -> Usuario:
     """RN-32: a pessoa nova nasce sem senha e sem sessão e define a senha pelo link. Quem já é pessoa na Câmara
-    (o mesmo CPF agindo por outra empresa) só ganha o vínculo."""
-    candidato = proposta.candidato()
+    (o mesmo CPF agindo por outro membro) é reaproveitada, e entra com a conta que já tem."""
+    usuario = s.scalar(select(Usuario).where(Usuario.cpf == sig.cpf))
+    if usuario:
+        return usuario
+    if s.scalar(select(Usuario).where(Usuario.email == sig.email)):
+        raise ErroDeNegocio(f'Já existe outra pessoa com o e-mail de {sig.nome}. Ajuste o cadastro antes de aprovar.')
+    usuario = Usuario(
+        email=sig.email,
+        nome=sig.nome,
+        cpf=sig.cpf,
+        senha_hash=None,
+        papel=Papel.MEMBRO,
+        convite_token=_token(),
+        convite_expira_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
+    )
+    s.add(usuario)
+    return usuario
+
+
+def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
     pj = proposta.tipo_pessoa == TipoPessoa.PJ
-    cpf = proposta.representante_cpf if pj else proposta.documento
-    usuario = s.scalar(select(Usuario).where(Usuario.cpf == cpf))
-    if usuario is None:
-        if s.scalar(select(Usuario).where(Usuario.email == proposta.email)):
-            raise ErroDeNegocio('Já existe outra pessoa com o e-mail do candidato. Ajuste o cadastro antes de aprovar.')
-        usuario = Usuario(
-            email=proposta.email,
-            nome=candidato.nome,
-            cpf=cpf,
-            senha_hash=None,
-            papel=Papel.MEMBRO,
-            convite_token=_token(),
-            convite_expira_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
-        )
+    # Pessoas primeiro (cada busca pelo CPF dispara o autoflush), depois os vínculos
+    pessoas = [(sig, _pessoa_do_candidato(s, sig)) for sig in proposta.candidatos()]
     membro = Membro(
         tipo_pessoa=proposta.tipo_pessoa,
         documento=proposta.documento,
@@ -540,7 +592,10 @@ def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
         uf=proposta.uf,
         propriedade=proposta.propriedade,
         corretor=proposta.atuacao == Atuacao.CORRETOR,
-        vinculos=[Vinculo(usuario=usuario, funcao='Representante' if pj else 'Titular', assina=True)],
+        vinculos=[
+            Vinculo(usuario=pessoa, funcao=(sig.funcao or 'Representante') if pj else 'Titular', assina=True)
+            for sig, pessoa in pessoas
+        ],
     )
     s.add(membro)
     s.flush()

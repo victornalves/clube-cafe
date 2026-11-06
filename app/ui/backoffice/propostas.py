@@ -55,7 +55,7 @@ def _proponentes(p: PropostaAdesao) -> str:
 
 def _assinou(sig) -> tuple[str, str, str]:
     """Ícone, cor e dica de cada assinatura no cartão."""
-    papel = dominio.PAPEIS[sig.papel]
+    papel = dominio.rotulo_papel(sig.papel, sig.funcao)
     if sig.assinado_em:
         return 'check_circle', 'primary', f'{papel}: {sig.nome} assinou'
     if sig.recusado_em:
@@ -86,7 +86,7 @@ def _cartao(p: PropostaAdesao):
                     icone, cor, dica = _assinou(sig)
                     ui.icon(icone, color=cor, size='sm').tooltip(dica)
                 feitas = sum(1 for x in p.signatarios if x.assinado_em)
-                ui.label(f'{feitas} de 3').classes('text-caption text-grey-8 q-ml-xs')
+                ui.label(f'{feitas} de {len(p.signatarios)}').classes('text-caption text-grey-8 q-ml-xs')
             perto = p.assinaturas_vencem_em - datetime.now(UTC) < timedelta(days=1)
             _linha('event', f'Link vence {_hora(p.assinaturas_vencem_em)}',
                    'text-negative text-weight-medium' if perto else 'text-grey-8')  # fmt: skip
@@ -168,11 +168,11 @@ def fila(operador: Usuario):
         .classes('w-full overflow-x-auto q-pb-sm')
         .style('display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px')
     ):
-        _coluna(1, 'Assinaturas', 'Candidato e 2 proponentes assinam pelo link do e-mail.',
+        _coluna(1, 'Assinaturas', 'Candidato (na empresa, todos os que assinam por ela) e 2 proponentes, pelo link do e-mail.',
                 por[S.AGUARDANDO_ASSINATURAS])  # fmt: skip
         _coluna(2, 'Em diligência', 'O comitê pediu mais informações. Com a resposta, volta para a etapa 3.',
                 por[S.EM_DILIGENCIA])  # fmt: skip
-        _coluna(3, 'Pronta para o comitê', 'As 3 assinaturas reunidas. Entra no relatório da reunião.',
+        _coluna(3, 'Pronta para o comitê', 'Todas as assinaturas reunidas. Entra no relatório da reunião.',
                 por[S.EM_FILA_COMITE], destaque=True)  # fmt: skip
         _coluna(4, 'Decididas', 'Últimos 30 dias. A aprovada vira conta de membro.', decididas)
         _coluna(None, 'Não seguiram', 'Proponente recusou ou o link venceu. Pode haver nova proposta.', nao_seguiram)
@@ -201,6 +201,9 @@ def relatorio(operador: Usuario):
                 campo('Propriedade', f'{p.propriedade or "—"} · {p.cidade}/{p.uf}')
                 campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
                 campo('Atuação', p.atuacao.value.capitalize())
+            if p.tipo_pessoa == TipoPessoa.PJ:
+                assinam = ', '.join(f'{c.nome} ({c.funcao.lower()})' for c in p.candidatos())
+                ui.label(f'Assinam pela empresa: {assinam}').classes('text-body2')
             for sig in p.proponentes():
                 ui.label(f'{dominio.PAPEIS[sig.papel]}: {sig.nome} · {_vinculo(sig)} · carta anexada · '
                          f'assinou em {_hora(sig.assinado_em)}').classes('text-body2')  # fmt: skip
@@ -241,7 +244,8 @@ def dados_candidato(p: PropostaAdesao):
         campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
         if p.tipo_pessoa == TipoPessoa.PJ:
             campo(
-                'Quem assina pela empresa', f'{p.representante_nome}, {formatar_documento(p.representante_cpf or "")}'
+                'Quem assina pela empresa',
+                '; '.join(f'{c.nome} ({c.funcao}), CPF {formatar_documento(c.cpf or "")}' for c in p.candidatos()),
             )
         if p.corretor_nome:
             campo('Preenchida por', f'{p.corretor_nome} (corretor), {p.corretor_email}')
@@ -260,7 +264,8 @@ def proponentes(p: PropostaAdesao, com_links: bool = True):
                     ui.icon('radio_button_unchecked', color='grey-6').classes('q-mt-xs')
                 with ui.column().classes('gap-0'):
                     vinculo = '' if sig.papel == 'candidato' else f' · {_vinculo(sig)}'
-                    ui.label(f'{sig.nome} · {dominio.PAPEIS[sig.papel]}{vinculo}').classes('text-body2')
+                    rotulo = dominio.rotulo_papel(sig.papel, sig.funcao)
+                    ui.label(f'{sig.nome} · {rotulo}{vinculo}').classes('text-body2')
                     if sig.assinado_em:
                         ui.label(f'Assinou em {_hora(sig.assinado_em)}').classes('text-caption text-grey-7')
                     elif sig.recusado_em:

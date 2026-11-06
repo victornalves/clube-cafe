@@ -64,6 +64,20 @@ ROTULO = {
 PAPEIS = {'candidato': 'Candidato', 'proponente_1': 'Proponente 1', 'proponente_2': 'Proponente 2'}
 
 
+def como(papel: str, funcao: str | None = None) -> str:
+    """Para frases: "pela empresa, como sócia" ou "como proponente 1"."""
+    if papel == 'candidato' and funcao:
+        return f'pela empresa, como {funcao.lower()}'
+    return f'como {PAPEIS[papel].lower()}'
+
+
+def rotulo_papel(papel: str, funcao: str | None = None) -> str:
+    """Na PJ, quem assina pelo candidato aparece pela função: "Pela empresa, sócia"."""
+    if papel == 'candidato' and funcao:
+        return f'Pela empresa, {funcao.lower()}'
+    return PAPEIS[papel]
+
+
 class TransicaoInvalida(Exception):
     pass
 
