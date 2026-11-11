@@ -9,6 +9,10 @@ from datetime import date
 from app.domain.models import Registro
 from app.domain.prevalidacao import UNIDADE_SACA, vencimento
 
+# "Prazo do Documento", em dias, tem 3 dígitos no layout. O limite não tem efeito jurídico: prazo maior vai como 999,
+# e o vencimento real segue em data_vencimento, no contrato e na CPR (reunião 5)
+PRAZO_MAXIMO_DIAS = 999
+
 # Erros em que a B3 pode ter registrado mesmo assim: consulta antes de reenviar (T-05, T-06)
 TRANSITORIOS = {408, 429, 500, 502, 503, 504}
 
@@ -36,12 +40,17 @@ def chave(registro: Registro) -> str:
     return registro.numero
 
 
+def prazo_dias(emissao: date, vencimento_: date) -> int:
+    return min((vencimento_ - emissao).days, PRAZO_MAXIMO_DIAS)
+
+
 def payload(registro: Registro, emissao: date) -> dict:
     return {
         'tipo_cpr': 'P',
         'codigo_contrato': registro.numero,
         'data_emissao': emissao.strftime('%Y%m%d'),
         'data_vencimento': vencimento(registro).strftime('%Y%m%d'),
+        'prazo_documento': prazo_dias(emissao, vencimento(registro)),
         'emitente': {
             'nome': registro.vendedor.nome,
             'cpf_cnpj': registro.vendedor.documento,

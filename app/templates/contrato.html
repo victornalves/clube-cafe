@@ -23,6 +23,7 @@
 </style>
 </head>
 <body>
+{% if previa %}<div style="position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: bold; color: rgba(168, 116, 58, .18); transform: rotate(-30deg); z-index: -1;">PRÉVIA</div>{% endif %}
 
 <div class="aviso">
   SIMULADO. Este contrato é um modelo provisório do MVP da Câmara do Comércio de Café, sem valor jurídico.
@@ -37,9 +38,9 @@
   {{ vendedor.documento_formatado }}, com sede ou domicílio em {{ vendedor.cidade }}/{{ vendedor.uf }}, doravante
   <strong>VENDEDOR</strong>; de outro, <strong>{{ comprador.nome }}</strong>, inscrito no
   {{ comprador.rotulo_documento }} sob o nº {{ comprador.documento_formatado }}, com sede ou domicílio em
-  {{ comprador.cidade }}/{{ comprador.uf }}, doravante <strong>COMPRADOR</strong>{% if corretor %}; e, como
+  {{ comprador.cidade }}/{{ comprador.uf }}, doravante <strong>COMPRADOR</strong>{% for corretor in corretores %}; {% if loop.first %}e, {% endif %}como
   interveniente, <strong>{{ corretor.nome }}</strong>, inscrito no {{ corretor.rotulo_documento }} sob o nº
-  {{ corretor.documento_formatado }}, doravante <strong>CORRETOR</strong>{% endif %}, todos membros da Câmara do Comércio de Café,
+  {{ corretor.documento_formatado }}, corretor {{ corretor.lado }}{% endfor %}, todos membros da Câmara do Comércio de Café,
   celebram o presente contrato.
 </p>
 
@@ -48,8 +49,10 @@
   ({{ registro.peso_formatado }} kg) de <strong>{{ registro.produto }}</strong>, no armazém
   {{ registro.armazem }}, região {{ registro.regiao }}, em qualquer dia do mês de
   <strong>{{ registro.mes_entrega }}</strong>, pelo preço de <strong>R$ {{ registro.preco_formatado }}</strong> por
-  saca, no valor total de <strong>R$ {{ registro.valor_total_formatado }}</strong>{% if registro.pagamento_adiantado %},
-  já adiantado total ou parcialmente pelo COMPRADOR antes deste registro{% endif %}. Este contrato é acompanhado de
+  saca, no valor total de <strong>R$ {{ registro.valor_total_formatado }}</strong>{% if registro.adiantamento_total %},
+  já adiantado integralmente pelo COMPRADOR antes deste registro{% elif registro.pagamento_adiantado %}, dos quais
+  <strong>R$ {{ registro.valor_adiantado_formatado }}</strong> já foram adiantados pelo COMPRADOR antes deste
+  registro{% endif %}. Este contrato é acompanhado de
   Cédula de Produto Rural física, emitida pelo VENDEDOR, que integra o mesmo envelope de assinatura.
 </p>
 
@@ -62,7 +65,7 @@
 <div class="assinaturas">
   <div class="assinatura">VENDEDOR · {{ vendedor.nome }}</div>
   <div class="assinatura">COMPRADOR · {{ comprador.nome }}</div>
-  {% if corretor %}<div class="assinatura">INTERVENIENTE · {{ corretor.nome }}</div>{% endif %}
+  {% for corretor in corretores %}<div class="assinatura">INTERVENIENTE · {{ corretor.nome }}</div>{% endfor %}
 </div>
 
 </body>

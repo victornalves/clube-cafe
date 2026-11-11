@@ -38,6 +38,7 @@ PERSONAS_DEMO = [
     ('fernanda@membro.demo', 'Fernanda', 'Tostado, sócia, assina junto'),
     ('bruno@membro.demo', 'Bruno', 'Tostado, opera sem assinar'),
     ('rogerio@membro.demo', 'Rogério', 'Corretor'),
+    ('beatriz@membro.demo', 'Beatriz', 'Corretora do comprador'),
     ('helena@membro.demo', 'Helena', 'Cooperativa e produtora'),
     ('claudia.ferraz@membro.demo', 'Cláudia F.', 'Monte Verde, compra'),
     ('paulo@membro.demo', 'Paulo', 'Café Aurora, compra'),

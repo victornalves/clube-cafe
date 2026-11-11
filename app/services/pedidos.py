@@ -140,7 +140,7 @@ def _validar(s: Session, registro: Registro, d: DadosPedido, hoje: date) -> tupl
         entra = next((m for m in membros.selecionaveis(s) if m.id == d.entra_membro_id), None)
         if entra is None:
             erros.append('Escolha quem assume: um membro ativo, com os termos aceitos.')
-        elif entra.id in (registro.vendedor_id, registro.comprador_id, registro.corretor_id):
+        elif entra.id in registro.membro_ids():
             erros.append('Quem assume não pode já ser parte do contrato.')
         else:
             dados = {'sai': 'comprador', 'entra': entra.nome}

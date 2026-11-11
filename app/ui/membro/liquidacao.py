@@ -79,14 +79,17 @@ def _situacao(registro: Registro):
             ui.label(f'Entrega combinada: de {inicio:%d/%m} a {fim:%d/%m/%Y}, no {registro.armazem}.').classes(
                 'text-body2'
             )
-        if registro.pagamento_adiantado:
-            ui.label('Pagamento adiantado ao vendedor, marcado no registro: a etapa de pagamento é pulada.').classes(
-                'text-body2'
-            )
+        if registro.adiantamento_total:
+            ui.label('Pagamento adiantado integralmente ao vendedor, marcado no registro: a etapa de pagamento é '
+                     'pulada.').classes('text-body2')  # fmt: skip
+        elif registro.pagamento_adiantado:
+            ui.label(
+                f'Adiantado ao vendedor antes do registro: R$ {formatar_reais(registro.valor_adiantado)}.'
+            ).classes('text-body2')
         for p in registro.pagamentos:
             ident = f' · {p.identificacao}' if p.identificacao else ''
             ui.label(f'Recebido R$ {formatar_reais(p.valor)} em {p.recebido_em:%d/%m/%Y}{ident}.').classes('text-body2')
-        if registro.pagamentos and (resta := liquidacao.saldo(registro)) > 0:
+        if (registro.pagamentos or registro.pagamento_adiantado) and (resta := liquidacao.saldo(registro)) > 0:
             ui.label(f'Saldo em aberto: R$ {formatar_reais(resta)}.').classes('text-body2 text-weight-medium')
         feitos = liquidacao.aceites(registro)
         if registro.estado in (Estado.PAGO, Estado.LIQUIDADO, Estado.BAIXADO):
@@ -230,8 +233,10 @@ def _dialogo_pagamento(usuario: Usuario, registro: Registro):
     aberto = liquidacao.saldo(registro)
     with ui.dialog() as dialogo, ui.card().classes('w-full max-w-xl gap-3'):
         ui.label('Confirmar recebimento do pagamento').classes('text-h6')
-        ui.label(f'Valor do contrato: R$ {formatar_reais(registro.valor_total)}. Em aberto: R$ {formatar_reais(aberto)}.'
-                 ).classes('text-body2 text-grey-8')  # fmt: skip
+        antes = (f' Adiantado antes do registro: R$ {formatar_reais(registro.valor_adiantado)}.'
+                 if registro.pagamento_adiantado else '')  # fmt: skip
+        ui.label(f'Valor do contrato: R$ {formatar_reais(registro.valor_total)}.{antes} '
+                 f'Em aberto: R$ {formatar_reais(aberto)}.').classes('text-body2 text-grey-8')  # fmt: skip
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             valor = ui.number('Valor recebido (R$)', value=float(aberto), min=0.01, precision=2).props('outlined')
             data = ui.input('Data do recebimento', value=date.today().isoformat()).props('outlined type=date')

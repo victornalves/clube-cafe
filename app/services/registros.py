@@ -8,7 +8,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.domain import estados
-from app.domain.catalogos import MODALIDADES, MODALIDADES_REGISTRAVEIS, PRODUTOS
+from app.domain.catalogos import MODALIDADES, MODALIDADES_REGISTRAVEIS, PRODUTOS, ULTIMO_ANO_ENTREGA
 from app.domain.estados import Estado, Quem
 from app.domain.models import (
     AceiteRegistro,
@@ -34,7 +34,8 @@ class DadosPartes:
     papel_autor: PapelNoRegistro
     vendedor_id: int | None
     comprador_id: int | None
-    corretor_id: int | None = None
+    corretor_vendedor_id: int | None = None
+    corretor_comprador_id: int | None = None  # o mesmo do vendedor quando um corretor atende os dois lados
 
 
 @dataclass
@@ -46,7 +47,8 @@ class DadosObjeto:
     armazem: str | None
     entrega_mes: int | None
     entrega_ano: int | None
-    pagamento_adiantado: bool = False
+    adiantamento: str = 'nao'  # nao | total | parcial (reunião 5)
+    valor_adiantado: Decimal | None = None  # só no parcial; no total, é o valor do contrato
     modalidade: ModalidadeLiquidacao = ModalidadeLiquidacao.FISICA
 
 
@@ -55,7 +57,12 @@ def _visiveis(s: Session, usuario: Usuario) -> Select:
     consulta = select(Registro).options(
         *(
             joinedload(parte).selectinload(Membro.vinculos).selectinload(Vinculo.usuario)
-            for parte in (Registro.vendedor, Registro.comprador, Registro.corretor)
+            for parte in (
+                Registro.vendedor,
+                Registro.comprador,
+                Registro.corretor_vendedor,
+                Registro.corretor_comprador,
+            )
         ),
         joinedload(Registro.autor),
         joinedload(Registro.armazem_credenciado),
@@ -101,7 +108,8 @@ def _visiveis(s: Session, usuario: Usuario) -> Select:
     e_parte = or_(
         Registro.vendedor_id == membro_id,
         Registro.comprador_id == membro_id,
-        Registro.corretor_id == membro_id,
+        Registro.corretor_vendedor_id == membro_id,
+        Registro.corretor_comprador_id == membro_id,
         na_troca,
     )
     return consulta.where(e_parte, or_(Registro.autor_id == usuario.id, Registro.enviado_as_partes_em.is_not(None)))
@@ -130,12 +138,13 @@ def rascunho_do_autor(s: Session, usuario: Usuario, registro_id: int) -> Registr
 def _validar_partes(s: Session, usuario: Usuario, dados: DadosPartes) -> list[str]:
     eu = membros.do_usuario(s, usuario)
     erros = []
+    corretores = {i for i in (dados.corretor_vendedor_id, dados.corretor_comprador_id) if i}
     esperado = {
-        PapelNoRegistro.VENDEDOR: dados.vendedor_id,
-        PapelNoRegistro.COMPRADOR: dados.comprador_id,
-        PapelNoRegistro.CORRETOR: dados.corretor_id,
+        PapelNoRegistro.VENDEDOR: {dados.vendedor_id},
+        PapelNoRegistro.COMPRADOR: {dados.comprador_id},
+        PapelNoRegistro.CORRETOR: corretores,
     }[dados.papel_autor]
-    if esperado != eu.id:
+    if eu.id not in esperado:
         erros.append('Você precisa ocupar o papel que escolheu.')
     if dados.papel_autor == PapelNoRegistro.CORRETOR and not eu.corretor:
         erros.append('Seu cadastro não é de corretor.')
@@ -143,7 +152,8 @@ def _validar_partes(s: Session, usuario: Usuario, dados: DadosPartes) -> list[st
         erros.append('Informe o vendedor.')
     if not dados.comprador_id:
         erros.append('Informe o comprador.')
-    ids = [i for i in (dados.vendedor_id, dados.comprador_id, dados.corretor_id) if i]
+    # Um corretor pode atender os dois lados, mas não ser vendedor ou comprador do mesmo contrato
+    ids = [i for i in (dados.vendedor_id, dados.comprador_id, *corretores) if i]
     if len(ids) != len(set(ids)):
         erros.append('A mesma pessoa não pode ocupar dois papéis.')
 
@@ -155,7 +165,7 @@ def _validar_partes(s: Session, usuario: Usuario, dados: DadosPartes) -> list[st
                 'os que assinam por elas.'
             )
             break
-    if dados.corretor_id in selecionaveis and not selecionaveis[dados.corretor_id].corretor:
+    if any(i in selecionaveis and not selecionaveis[i].corretor for i in corretores):
         erros.append('O intermediário escolhido não é corretor.')
     return erros
 
@@ -168,7 +178,8 @@ def criar_rascunho(s: Session, usuario: Usuario, dados: DadosPartes) -> Registro
         papel_autor=dados.papel_autor,
         vendedor_id=dados.vendedor_id,
         comprador_id=dados.comprador_id,
-        corretor_id=dados.corretor_id,
+        corretor_vendedor_id=dados.corretor_vendedor_id,
+        corretor_comprador_id=dados.corretor_comprador_id,
     )
     s.add(registro)
     s.flush()
@@ -187,7 +198,8 @@ def salvar_partes(s: Session, usuario: Usuario, registro_id: int, dados: DadosPa
     registro.papel_autor = dados.papel_autor
     registro.vendedor_id = dados.vendedor_id
     registro.comprador_id = dados.comprador_id
-    registro.corretor_id = dados.corretor_id
+    registro.corretor_vendedor_id = dados.corretor_vendedor_id
+    registro.corretor_comprador_id = dados.corretor_comprador_id
     eventos.registrar(
         s, autor=usuario, tipo='partes_alteradas', entidade='registro', entidade_id=registro.id,
         descricao='Partes alteradas',
@@ -199,7 +211,13 @@ def salvar_objeto(s: Session, usuario: Usuario, registro_id: int, dados: DadosOb
     """Grava mesmo incompleto: o rascunho é salvo a cada etapa (conexão fraca no campo)."""
     registro = rascunho_do_autor(s, usuario, registro_id)
     for campo, valor in vars(dados).items():
-        setattr(registro, campo, valor)
+        if campo != 'adiantamento':
+            setattr(registro, campo, valor)
+    registro.pagamento_adiantado = dados.adiantamento in ('total', 'parcial')
+    if dados.adiantamento == 'total':
+        registro.valor_adiantado = registro.valor_total
+    elif dados.adiantamento != 'parcial':
+        registro.valor_adiantado = None
     if registro.modalidade != ModalidadeLiquidacao.FISICA:
         registro.regiao = registro.armazem = None  # RN-124: sem entrega física, sem armazém
     # Região e nome ficam como cópia; o vínculo com o cadastro só vale para armazém ativo daquela região
@@ -230,10 +248,17 @@ def pendencias_objeto(registro: Registro, hoje: date | None = None) -> list[str]
         erros.append('Escolha o armazém de entrega.')
     elif armazem.situacao != SituacaoArmazem.ATIVO:
         erros.append(f'O armazém {armazem.nome} está {armazem.situacao.value} na Câmara. Escolha outro.')
+    if registro.pagamento_adiantado and registro.valor_total:
+        if not registro.valor_adiantado or registro.valor_adiantado <= 0:
+            erros.append('Informe o valor adiantado.')
+        elif registro.valor_adiantado > registro.valor_total:
+            erros.append('O valor adiantado passa do valor total do contrato.')
     if not registro.entrega_mes or not registro.entrega_ano:
         erros.append('Informe o mês e o ano de entrega.')
     elif (registro.entrega_ano, registro.entrega_mes) < (hoje.year, hoje.month):
         erros.append('O mês de entrega já passou.')
+    elif registro.entrega_ano > ULTIMO_ANO_ENTREGA:
+        erros.append(f'A entrega vai no máximo até dezembro de {ULTIMO_ANO_ENTREGA}.')
     return erros
 
 

@@ -1,14 +1,18 @@
 """Telas públicas da adesão: 02 (propor), 02b (enviada), 02c (assinar por link), diligência, criar senha e caixa simulada."""
 
+from decimal import Decimal
+
 from fastapi import Response
 from nicegui import app, events, ui
 
 from app.db import sessao
 from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta
-from app.domain.models import Atuacao, PropostaAdesao
+from app.domain.models import Atuacao, PropostaAdesao, TipoPessoa
 from app.services import adesao, auth, emails
 from app.services.adesao import (
+    DOCUMENTOS_ACEITE,
+    VERSAO_TERMOS,
     Arquivo,
     DadosProponente,
     DadosProposta,
@@ -24,9 +28,49 @@ UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', '
 ATUACOES = {
     Atuacao.PRODUTOR: 'Produtor',
     Atuacao.COOPERATIVA: 'Cooperativa',
-    Atuacao.EXPORTADORA: 'Exportadora',
-    Atuacao.TORREFADORA: 'Torrefadora',
+    Atuacao.COMERCIANTE: 'Comerciante',
+    Atuacao.INDUSTRIAL: 'Industrial',
     Atuacao.CORRETOR: 'Corretor',
+}
+PAISES = ['Brasil', 'Alemanha', 'Argentina', 'Bélgica', 'Canadá', 'Colômbia', 'Espanha', 'Estados Unidos', 'França',
+          'Itália', 'Japão', 'Países Baixos', 'Portugal', 'Reino Unido', 'Suíça']  # fmt: skip
+# Textos simulados; os definitivos vêm do escritório (Vinícius, reunião 5)
+TEXTOS_ACEITE = {
+    'Termos de uso': [
+        'O membro usa a plataforma para formalizar, assinar e registrar contratos de café com outros membros.',
+        (
+            'Toda transação registrada está sujeita às regras da Câmara do Comércio de Café e às do Agente de Registro '
+            'na B3.'
+        ),
+        'Alterações destes termos são comunicadas por circular, pela plataforma e por e-mail.',
+    ],
+    'Política de privacidade (LGPD)': [
+        (
+            'Os dados pessoais informados servem para a análise da proposta, a identificação nos contratos e o registro na '
+            'B3, com base na execução de contrato e no cumprimento de obrigação legal (Lei 13.709/2018, art. 7º, II e V).'
+        ),
+        'Os membros podem consultar, pelo nome, quem é membro da Câmara, para escolher a outra parte de um contrato.',
+        (
+            'O titular pode pedir acesso, correção e informação sobre o compartilhamento dos seus dados pelo canal da '
+            'Câmara.'
+        ),
+    ],
+    'Estatuto da Câmara': [
+        'A Câmara é um ambiente fechado de negociação entre membros admitidos pelo comitê de admissão.',
+        (
+            'A admissão é discricionária: o comitê pode recusar uma proposta sem apresentar motivo, e o candidato '
+            'reconhece que a recusa não gera direito a indenização.'
+        ),
+        'Litígios entre membros vão à arbitragem e classificação da Câmara, fora da plataforma.',
+    ],
+    'Regimento dos comitês': [
+        'O comitê de admissão se reúne periodicamente e decide sobre as propostas de adesão.',
+        'Os comitês de arbitragem e de classificação atuam nos litígios entre membros e na avaliação de amostras.',
+    ],
+    'Contratos-padrão e padrões de qualidade': [
+        'Os registros usam o contrato de compra e venda a termo e a CPR de liquidação física padrão da Câmara.',
+        'A qualidade do café segue os padrões de classificação publicados pela Câmara.',
+    ],
 }
 ACEITOS = '.pdf,.jpg,.jpeg,.png'
 DEZ_MB = 10 * 1024 * 1024
@@ -67,6 +111,10 @@ def propor():
         formulario(conteudo)
 
 
+def _ou_none(valor) -> Decimal | None:
+    return Decimal(str(valor)) if valor is not None and valor != '' else None
+
+
 def formulario(conteudo):
     estado = {'corretor': False, 'cartas': [None, None], 'documentos': []}
     representantes = [_representante()]
@@ -78,42 +126,72 @@ def formulario(conteudo):
     )
 
     with _secao('Quem está preenchendo'):
-        quem = ui.radio({'eu': 'Eu mesmo. A proposta é minha.', 'corretor': 'Sou corretor, preenchendo por um produtor'},
+        quem = ui.radio({'eu': 'Eu mesmo. A proposta é minha.', 'corretor': 'Sou corretor, preenchendo por quem quer entrar'},
                         value='eu')  # fmt: skip
         with ui.column().classes('w-full gap-0') as bloco_corretor:
             with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
                 corretor_nome = ui.input('Seu nome').props('outlined')
                 corretor_email = ui.input('Seu e-mail').props('outlined type=email')
-            ui.label('Você preenche, mas quem assina é o produtor: ele recebe a proposta no e-mail informado abaixo.')
+            ui.label('Você preenche, mas quem assina é o candidato: ele recebe a proposta no e-mail informado abaixo.')
         bloco_corretor.bind_visibility_from(quem, 'value', backward=lambda v: v == 'corretor')
 
     with _secao('Candidato', 'Quem está pedindo para entrar na Câmara.'):
+        tipo = ui.radio({'pf': 'Pessoa física', 'pj': 'Empresa'}, value='pf').props('inline')
+        empresa = lambda: tipo.value == 'pj'
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-            nome = ui.input('Nome completo ou razão social').props('outlined')
-            documento = ui.input('CPF ou CNPJ').props('outlined')
+            nome = ui.input('Nome completo').props('outlined')
+            documento = ui.input('CPF').props('outlined')
             atuacao = ui.select(ATUACOES, label='Atuação no mercado de café', value=Atuacao.PRODUTOR).props('outlined')
-            sacas = ui.number('Sacas por safra (60 kg, aproximado)', min=0, precision=0).props('outlined')
             email = ui.input('E-mail', placeholder='É para ele que vai o pedido de assinatura').props(
                 'outlined type=email'
             )
             telefone = ui.input('Telefone com DDD').props('outlined')
-            propriedade = ui.input('Nome da fazenda ou da empresa').props('outlined')
+            pais = ui.select(PAISES, label='País', value='Brasil', with_input=True,
+                             new_value_mode='add-unique').props('outlined')  # fmt: skip
             with ui.row().classes('w-full no-wrap gap-2'):
                 cidade = ui.input('Município').props('outlined').classes('col')
                 uf = ui.select(UFS, label='UF', value='MG').props('outlined').classes('w-24')
+        ui.label('De fora do Brasil? Escolha o país. O CPF ou CNPJ brasileiro continua obrigatório: a B3 identifica as '
+                 'partes por eles, e a Receita Federal emite os dois para estrangeiros.').classes(
+            'text-caption text-grey-7')  # fmt: skip
+
+        def trocar_tipo():
+            nome.props(f'label="{"Razão social da empresa" if empresa() else "Nome completo"}"')
+            documento.props(f'label="{"CNPJ da empresa" if empresa() else "CPF"}"')
+            email.props(f'label="{"E-mail da empresa" if empresa() else "E-mail"}"')
+
+        tipo.on_value_change(trocar_tipo)
+        uf.bind_visibility_from(pais, 'value', backward=lambda v: (v or 'Brasil') == 'Brasil')
+        pais.on_value_change(lambda e: telefone.props(
+            f'label="{"Telefone com DDD" if (e.value or "Brasil") == "Brasil" else "Telefone com código do país"}"'))  # fmt: skip
+
+        with ui.column().classes('w-full gap-2') as bloco_produtor:
+            ui.label('Produção').classes('text-subtitle2 q-mt-sm')
+            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
+                propriedade = ui.input('Nome da fazenda').props('outlined')
+                sacas = ui.number('Produtividade (sacas de 60 kg por safra)', min=0, precision=0).props('outlined')
+                latitude = ui.number('Latitude da propriedade', placeholder='-21.551200', min=-90, max=90,
+                                     precision=6).props('outlined')  # fmt: skip
+                longitude = ui.number('Longitude da propriedade', placeholder='-45.430100', min=-180, max=180,
+                                      precision=6).props('outlined')  # fmt: skip
+            ui.label('Coordenadas em graus decimais, como aparecem no Google Maps ou no CAR.').classes(
+                'text-caption text-grey-7'
+            )
+        bloco_produtor.bind_visibility_from(atuacao, 'value', backward=lambda v: v == Atuacao.PRODUTOR)
+
         with ui.column().classes('w-full gap-2') as bloco_pj:
-            ui.label('Quem assina pela empresa').classes('text-subtitle2 q-mt-sm')
+            ui.label('Pessoas da empresa que assinam por ela').classes('text-subtitle2 q-mt-sm')
             ui.label(
-                'Todas as pessoas que assinam pela empresa, conforme o contrato social. Cada uma assina a proposta '
-                'e, depois de aprovada, todo contrato da empresa na Câmara.'
+                'Cada pessoa com o próprio nome e CPF, conforme o contrato social ou a procuração. Todas assinam a '
+                'proposta e, depois de aprovada, todo contrato da empresa na Câmara.'
             ).classes('text-caption text-grey-7')
 
             @ui.refreshable
             def lista_representantes():
                 for i, r in enumerate(representantes):
                     with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-4 gap-4 w-full items-center'):
-                        ui.input('Nome').props('outlined').bind_value(r, 'nome')
-                        ui.input('CPF').props('outlined').bind_value(r, 'cpf')
+                        ui.input('Nome da pessoa').props('outlined').bind_value(r, 'nome')
+                        ui.input('CPF da pessoa').props('outlined').bind_value(r, 'cpf')
                         ui.input('E-mail').props('outlined type=email').bind_value(r, 'email')
                         with ui.row().classes('no-wrap items-center gap-1'):
                             ui.input('Função', placeholder='Sócio, diretor...').props('outlined').classes(
@@ -127,9 +205,7 @@ def formulario(conteudo):
             ui.button('Mais alguém assina pela empresa', icon='person_add', on_click=lambda: (
                 representantes.append(_representante()), lista_representantes.refresh())).props(
                 'flat no-caps color=primary')  # fmt: skip
-        bloco_pj.bind_visibility_from(
-            documento, 'value', backward=lambda v: len(''.join(filter(str.isdigit, v or ''))) == 14
-        )
+        bloco_pj.bind_visibility_from(tipo, 'value', value='pj')
 
     campos_proponentes = []
     with _secao('Proponentes — exatamente 2, os dois obrigatórios',
@@ -161,8 +237,19 @@ def formulario(conteudo):
 
         _upload('Documentos (pode mais de um)', guardar_documento, multiplo=True)
 
+    with _secao('Termos da Câmara', 'Leia e aceite antes de enviar. Quem assina pelo candidato confirma o aceite '
+                'no próprio link de assinatura.'):  # fmt: skip
+        aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
+        # Como num aceite de loja de aplicativos: o texto inteiro numa caixa com rolagem, e um aceite só (reunião 5)
+        with ui.scroll_area().classes('w-full h-64 border rounded-borders bg-grey-1'):
+            _textos_dos_termos()
+        aceite = ui.checkbox(f'Li e aceito os {len(DOCUMENTOS_ACEITE)} documentos acima: '
+                             f'{"; ".join(DOCUMENTOS_ACEITE)}.')  # fmt: skip
+        ui.link('Abrir os termos numa página separada', '/termos-da-camara', new_tab=True).classes('text-caption')
+
     def enviar():
         corretor = quem.value == 'corretor'
+        produtor = atuacao.value == Atuacao.PRODUTOR
         dados = DadosProposta(
             nome=nome.value or '',
             documento=documento.value or '',
@@ -171,13 +258,18 @@ def formulario(conteudo):
             telefone=telefone.value or '',
             cidade=cidade.value or '',
             uf=uf.value or '',
-            propriedade=propriedade.value,
-            sacas_safra=int(sacas.value) if sacas.value else None,
+            propriedade=propriedade.value if produtor else None,
+            sacas_safra=int(sacas.value) if produtor and sacas.value else None,
+            latitude=_ou_none(latitude.value) if produtor else None,
+            longitude=_ou_none(longitude.value) if produtor else None,
+            pais=pais.value or '',
+            tipo_pessoa=TipoPessoa.PJ if empresa() else TipoPessoa.PF,
+            aceite_termos=bool(aceite.value),
             representantes=[
                 DadosRepresentante(r['nome'] or '', r['cpf'] or '', r['email'] or '', r['funcao'] or '')
                 for r in representantes
             ]
-            if len(''.join(filter(str.isdigit, documento.value or ''))) == 14
+            if empresa()
             else [],
             corretor_nome=corretor_nome.value if corretor else None,
             corretor_email=(corretor_email.value or '') if corretor else None,
@@ -207,7 +299,24 @@ def formulario(conteudo):
             ui.run_javascript('window.scrollTo(0, 0)')
 
     with ui.row().classes('w-full justify-end'):
-        ui.button('Enviar proposta', icon='send', on_click=enviar).props('unelevated no-caps size=lg')
+        botao = ui.button('Enviar proposta', icon='send', on_click=enviar).props('unelevated no-caps size=lg')
+        botao.bind_enabled_from(aceite, 'value')
+
+
+def _textos_dos_termos():
+    for doc in DOCUMENTOS_ACEITE:
+        ui.label(f'{doc} · versão {VERSAO_TERMOS}').classes('text-subtitle2 text-primary q-mt-sm')
+        for i, paragrafo in enumerate(TEXTOS_ACEITE[doc], start=1):
+            ui.label(f'{i}. {paragrafo}').classes('text-body2')
+
+
+@ui.page('/termos-da-camara', title='Termos da Câmara · Câmara do Comércio de Café')
+def termos_da_camara():
+    with layout_publico():
+        titulo_pagina('Termos da Câmara', 'O que o candidato aceita ao propor adesão.')
+        aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
+        with ui.card().classes('w-full'):
+            _textos_dos_termos()
 
 
 def _resumo(proposta: PropostaAdesao) -> dict:
@@ -293,6 +402,13 @@ def assinar(token: str):
                      else 'Confirmo os dados da minha proposta e assino por minha conta.' if sig.papel == 'candidato'
                      else 'Li a minha carta de recomendação, confirmo que conheço o candidato e assino por minha conta.')  # fmt: skip
             confirmo = ui.checkbox(texto)
+            if sig.papel == 'candidato':
+                # Quem assina pelo candidato aceita os termos aqui; no primeiro acesso, não assina de novo (reunião 5)
+                with ui.row().classes('items-center no-wrap gap-1'):
+                    termos = ui.checkbox(f'Li e aceito os documentos da Câmara: {"; ".join(DOCUMENTOS_ACEITE)}.')
+                    ui.link('ler', '/termos-da-camara', new_tab=True).classes('text-caption')
+            else:
+                termos = None
             aviso_simulado('Assinatura simulada. Na versão final, este passo abre o aplicativo do seu certificado '
                            'digital (token, nuvem ou arquivo A1).')  # fmt: skip
 
@@ -311,7 +427,11 @@ def assinar(token: str):
                 ).props('flat no-caps color=negative')
                 botao = ui.button('Assinar (simulado)', icon='draw',
                                   on_click=lambda: agir(adesao.assinar, 'Assinatura registrada.'))  # fmt: skip
-                botao.props('unelevated no-caps').bind_enabled_from(confirmo, 'value')
+                botao.props('unelevated no-caps')
+                prontos = [c for c in (confirmo, termos) if c is not None]
+                botao.set_enabled(False)
+                for c in prontos:
+                    c.on_value_change(lambda: botao.set_enabled(all(x.value for x in prontos)))
 
 
 @ui.page('/adesao/diligencia/{token}', title='Responder ao comitê · Câmara do Comércio de Café')
@@ -367,8 +487,8 @@ def criar_senha(token: str):
             titulo_pagina('Link expirado', str(erro))
             return
         titulo_pagina('Bem-vindo à Câmara do Comércio de Café', f'{usuario.nome} · {usuario.email}')
-        with _secao('Crie a sua senha', 'No primeiro acesso, você assina os termos da Câmara; depois, já pode '
-                    'registrar contratos.'):  # fmt: skip
+        with _secao('Crie a sua senha', 'Os termos da Câmara você já aceitou ao assinar a proposta. Criada a '
+                    'senha, já pode registrar contratos.'):  # fmt: skip
             senha = ui.input('Senha (pelo menos 8 caracteres)', password=True).props('outlined').classes('w-full')
             confirmacao = ui.input('Repita a senha', password=True).props('outlined').classes('w-full')
 

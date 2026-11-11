@@ -25,6 +25,9 @@ MESES = [
 
 KG_POR_SACA = 60
 
+# Último ano de entrega aceito no registro: até dezembro de 2029 (reunião 5)
+ULTIMO_ANO_ENTREGA = 2029
+
 # Modalidade de liquidação (RN-123). Só a física pode ser registrada por enquanto: a compatibilidade das outras com a
 # CPR física depende do escritório (pendências 1.36 e 2.21)
 MODALIDADES = {

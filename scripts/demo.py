@@ -44,6 +44,7 @@ MEMBROS = {
     'tostado': '09455218000105',
     'marta': '31845207904',
     'rogerio': '70531928497',
+    'beatriz': '63058127057',
     'cooperativa': '21884653000150',
     'helena': '26371845071',
     'monteverde': '13772046000170',
@@ -64,13 +65,14 @@ class Cenario:
         usuario.membro_ativo_id = self.m[membro].id
         return usuario
 
-    def rascunho(self, autor, papel, vendedor, comprador, corretor=None, **objeto) -> Registro:
+    def rascunho(self, autor, papel, vendedor, comprador, corretor=None, corretor_comprador=None, **objeto) -> Registro:
+        """`corretor` atende os dois lados, a não ser que venha `corretor_comprador`: aí é um de cada lado."""
         meu = {V: vendedor, C: comprador, CO: corretor}[papel]
         usuario = self.como(autor, meu)
+        cv = self.m[corretor].id if corretor else None
+        cc = self.m[corretor_comprador].id if corretor_comprador else cv
         r = registros.criar_rascunho(
-            self.s,
-            usuario,
-            DadosPartes(papel, self.m[vendedor].id, self.m[comprador].id, self.m[corretor].id if corretor else None),
+            self.s, usuario, DadosPartes(papel, self.m[vendedor].id, self.m[comprador].id, cv, cc)
         )
         if objeto:
             registros.salvar_objeto(self.s, usuario, r.id, DadosObjeto(**objeto))
@@ -85,12 +87,14 @@ class Cenario:
             armazem=armazem,
             entrega_mes=mes,
             entrega_ano=ano,
-            pagamento_adiantado=adiantado,
+            # True: adiantado o total; um valor: adiantada uma parte
+            adiantamento='total' if adiantado is True else 'parcial' if adiantado else 'nao',
+            valor_adiantado=Decimal(adiantado) if adiantado and adiantado is not True else None,
         )
 
     def envelope(self, r: Registro, autor: str, *assinam: str):
         """Gera o envelope e faz assinar cada parte de `assinam` (todas as pessoas que assinam por ela)."""
-        meu = {V: r.vendedor, C: r.comprador, CO: r.corretor}[r.papel_autor]
+        meu = {V: r.vendedor, C: r.comprador, CO: r.corretor_vendedor or r.corretor_comprador}[r.papel_autor]
         usuario = self.u[autor]
         usuario.membro_ativo_id = meu.id
         erros = envelopes.gerar_envelope(self.s, usuario, r.id)
@@ -239,7 +243,13 @@ def montar():
         ocorrencias.abrir(s, c.como('paulo', 'aurora'), r.id, 'cafe_diferente',
                           'A amostra retirada no armazém veio com bebida rio, e o contrato é de bebida dura.')  # fmt: skip
 
-        # 16. Aguardando assinaturas, por último, para a janela começar a contar agora.
+        # 16. Um corretor de cada lado: Rogério pelo vendedor, Beatriz pela compradora; os dois assinam o contrato
+        r = c.rascunho('rogerio', CO, 'jose', 'monteverde', 'rogerio', 'beatriz',
+                       **c.objeto(800, '1580', *sul, 10, adiantado='300000'))  # fmt: skip
+        c.envelope(r, 'rogerio', 'jose', 'monteverde', 'rogerio', 'beatriz')
+        c.b3('sucesso')
+
+        # 17. Aguardando assinaturas, por último, para a janela começar a contar agora.
         #    José e Fernanda já assinaram; Rodrigo (o outro da Tostado) e Rogério (corretor) assinam ao vivo
         r = c.rascunho('rogerio', CO, 'jose', 'tostado', 'rogerio', **c.objeto(2000, '1395', *sul, 12, ANO - 1))
         c.envelope(r, 'rogerio', 'jose')
@@ -261,7 +271,8 @@ def _proposta(s, nome, cpf, email, propriedade, cidade, sacas, proponentes, corr
         s,
         DadosProposta(
             nome=nome, documento=cpf, atuacao=Atuacao.PRODUTOR, email=email, telefone='(35) 99812-4400',
-            cidade=cidade, uf='MG', propriedade=propriedade, sacas_safra=sacas,
+            cidade=cidade, uf='MG', propriedade=propriedade, sacas_safra=sacas, aceite_termos=True,
+            latitude=Decimal('-21.551200'), longitude=Decimal('-45.430100'),
             corretor_nome=corretor[0] if corretor else None, corretor_email=corretor[1] if corretor else None,
             proponentes=[DadosProponente(n, e, '(35) 98877-1100', _carta(n, nome)) for n, e in proponentes],
         ),
@@ -293,9 +304,9 @@ def montar_propostas():
         p = adesao.enviar_proposta(
             s,
             DadosProposta(
-                nome='Torrefação Serra Azul Ltda', documento='41.736.250/0001-71', atuacao=Atuacao.TORREFADORA,
+                nome='Torrefação Serra Azul Ltda', documento='41.736.250/0001-71', atuacao=Atuacao.INDUSTRIAL,
                 email='contato@serraazul.demo', telefone='(35) 3221-4400', cidade='Poços de Caldas', uf='MG',
-                propriedade='Torrefação Serra Azul', sacas_safra=3000,
+                aceite_termos=True,
                 representantes=[
                     DadosRepresentante('Lia Campos Serra', '482.610.937-78', 'lia@serraazul.demo', 'Sócia-administradora'),
                     DadosRepresentante('Davi Campos Serra', '593.827.146-00', 'davi@serraazul.demo', 'Sócio'),

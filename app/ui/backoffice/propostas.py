@@ -78,7 +78,7 @@ def _cartao(p: PropostaAdesao):
     ):
         ui.label(p.numero).classes('text-caption text-grey-7')
         ui.label(p.nome).classes('text-body2 text-weight-medium leading-tight')
-        ui.label(f'{p.propriedade or "—"} · {p.cidade}/{p.uf}').classes('text-caption text-grey-8 leading-tight')
+        ui.label(f'{p.propriedade or "—"} · {local(p)}').classes('text-caption text-grey-8 leading-tight')
         situacao = S(p.situacao)
         if situacao == S.AGUARDANDO_ASSINATURAS:
             with ui.row().classes('items-center gap-1 q-mt-xs'):
@@ -198,7 +198,7 @@ def relatorio(operador: Usuario):
     for i, p in enumerate(prontas, start=1):
         with bloco(f'{i}. {p.numero} — {p.nome}'):
             with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'):
-                campo('Propriedade', f'{p.propriedade or "—"} · {p.cidade}/{p.uf}')
+                campo('Propriedade', f'{p.propriedade or "—"} · {local(p)}')
                 campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
                 campo('Atuação', p.atuacao.value.capitalize())
             if p.tipo_pessoa == TipoPessoa.PJ:
@@ -231,6 +231,11 @@ def baixar_anexo(anexo_id: int):
     )  # fmt: skip
 
 
+def local(p) -> str:
+    """Município/UF no Brasil; cidade e país para quem é do exterior."""
+    return f'{p.cidade}/{p.uf}' if p.uf else f'{p.cidade}, {p.pais}'
+
+
 def dados_candidato(p: PropostaAdesao):
     grade = 'grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'
     with bloco('O que o candidato informou'), ui.element('div').classes(grade):
@@ -239,9 +244,13 @@ def dados_candidato(p: PropostaAdesao):
         campo('Atuação', p.atuacao.value.capitalize())
         campo('E-mail', p.email)
         campo('Telefone', formatar_telefone(p.telefone))
-        campo('Propriedade ou empresa', p.propriedade)
-        campo('Município', f'{p.cidade}/{p.uf}')
+        campo('Fazenda', p.propriedade)
+        campo('Município', local(p))
         campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
+        if p.latitude is not None:
+            campo('Coordenadas da propriedade', f'{p.latitude}, {p.longitude}')
+        campo('Termos, LGPD e estatuto', f'Aceitos no envio, em {p.termos_aceitos_em.astimezone():%d/%m/%Y %H:%M}'
+              if p.termos_aceitos_em else 'Proposta anterior ao aceite no envio')  # fmt: skip
         if p.tipo_pessoa == TipoPessoa.PJ:
             campo(
                 'Quem assina pela empresa',
@@ -427,7 +436,7 @@ def decisao(operador: Usuario, proposta_id: int):
         motivo = ui.textarea('Motivo da recusa (obrigatório, interno; o candidato recebe só um aviso curto)')
         motivo.props('outlined autogrow').classes('w-full').bind_visibility_from(escolha, 'value', value='recusar')
         ui.label('Ao aprovar, a conta de membro é criada sem senha e o candidato recebe o link para criar a senha. '
-                 'No primeiro acesso, ele assina os termos da Câmara.').classes('text-caption text-grey-7')  # fmt: skip
+                 'Os termos ele já aceitou ao assinar a proposta.').classes('text-caption text-grey-7')  # fmt: skip
 
         def materializar():
             def gravar():

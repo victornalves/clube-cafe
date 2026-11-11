@@ -63,8 +63,8 @@ def situacao_para_o_membro(registro: Registro, membro_id: int, usuario_id: int) 
 
 def _partes(registro: Registro) -> list[tuple[Membro, PapelNoRegistro]]:
     partes = [(registro.vendedor, PapelNoRegistro.VENDEDOR), (registro.comprador, PapelNoRegistro.COMPRADOR)]
-    if registro.corretor:
-        partes.append((registro.corretor, PapelNoRegistro.CORRETOR))
+    # Cada corretor assina uma vez, mesmo atendendo os dois lados
+    partes += [(m, PapelNoRegistro.CORRETOR) for m, _ in registro.corretores]
     return partes
 
 

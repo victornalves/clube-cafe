@@ -11,16 +11,18 @@ from app.db import sessao
 from app.domain.models import Membro, Papel, TipoPessoa, Usuario
 from app.services import adesao, auth, membros
 
+# Reunião 5: "está pálido". Mesmos tons da logo, mais saturados, e cabeçalho verde sólido
 CORES = {
-    'primary': '#3F5B2E',  # verde da folha e do nome
-    'secondary': '#6B4423',  # marrom do grão
-    'accent': '#A8743A',  # caramelo da folha
-    'dark': '#2E2A24',
+    'primary': '#2F5A1E',  # verde da folha e do nome
+    'secondary': '#6B3A17',  # marrom do grão
+    'accent': '#B86B12',  # caramelo da folha
+    'dark': '#24201B',
 }
-FUNDO = '#FAF8F3'
+FUNDO = '#EFEADF'
 
 MENU = {
-    Papel.MEMBRO: [('Meus registros', '/'), ('Minha conta', '/conta')],
+    # Novo registro é a primeira aba e a página de entrada; a lista vem depois (reunião 5)
+    Papel.MEMBRO: [('Novo registro', '/registros/novo'), ('Meus registros', '/'), ('Minha conta', '/conta')],
     Papel.OPERADOR: [
         ('Propostas', '/backoffice/propostas'),
         # Agrupados num menu, para a barra caber numa linha
@@ -31,19 +33,25 @@ MENU = {
         ('Simulador B3', '/backoffice/simulador-b3'),
     ],
 }
-INICIO = {Papel.MEMBRO: '/', Papel.OPERADOR: '/backoffice/registros'}
+INICIO = {Papel.MEMBRO: '/registros/novo', Papel.OPERADOR: '/backoffice/registros'}
 
 ui.add_head_html(
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
     '<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">'
-    f'<style>body {{ background: {FUNDO}; }}'
+    f'<style>body {{ background: {FUNDO}; color: #24201B; }}'
+    # Cartões destacados do fundo, títulos de seção com fio da cor da marca, cinzas mais escuros
+    ' .q-card { box-shadow: 0 1px 3px rgba(36,32,27,.14), 0 1px 2px rgba(36,32,27,.08); border-radius: 8px; }'
+    ' .text-grey-7 { color: #5A5248 !important; } .text-grey-8 { color: #443D34 !important; }'
+    ' .q-header .marca { color: #fff; }'
+    ' .simbolo-fundo { background: #fff; border-radius: 50%; padding: 3px; }'
+    ' .q-stepper__tab--done .q-stepper__title, .q-stepper__tab--active .q-stepper__title { font-weight: 600; }'
     # Logotipo: nome em versalete serifado, como na logo da Câmara
     ' .marca { font-family: "Cormorant Garamond", serif; font-weight: 600; text-transform: uppercase;'
-    ' letter-spacing: .1em; line-height: 1.15; color: #3F5B2E; }'
+    ' letter-spacing: .1em; line-height: 1.15; color: #2F5A1E; }'
     # No celular o nome do cabeçalho quebra em duas linhas, para o ícone da conta caber ao lado
     ' .marca-cabecalho { font-size: 13px; letter-spacing: .06em; min-width: 0; }'
     ' .marca-destaque { font-size: 19px; text-align: center; text-wrap: balance; }'
-    ' .marca-fio { height: 1px; width: 56px; background: #6B4423; flex: none; }'
+    ' .marca-fio { height: 1px; width: 56px; background: #6B3A17; flex: none; }'
     ' @media print { .q-header, .nao-imprimir { display: none !important; } .q-page-container { padding-top: 0 !important; } }'
     ' @media (min-width: 600px) {'
     ' .marca-cabecalho { font-size: 17px; letter-spacing: .1em; white-space: nowrap; }'
@@ -98,7 +106,7 @@ NOME = 'Câmara do Comércio de Café'
 def marca():
     """Logotipo do cabeçalho: símbolo e nome numa linha."""
     with ui.row().classes('items-center no-wrap gap-3 min-w-0'):
-        ui.image('/static/simbolo.png').classes('w-9 h-9 flex-none')
+        ui.image('/static/simbolo.png').classes('w-10 h-10 flex-none simbolo-fundo')
         ui.label(NOME).classes('marca marca-cabecalho')
 
 
@@ -176,19 +184,19 @@ def layout(usuario: Usuario):
     backoffice = usuario.papel != Papel.MEMBRO
     como, opcoes = cargo(usuario)
     quem = f'{usuario.nome} ({como})'
-    with ui.header().classes('bg-white text-dark shadow-1 q-px-md q-py-sm items-center no-wrap'):
+    with ui.header().classes('bg-primary text-white shadow-2 q-px-md q-py-sm items-center no-wrap'):
         marca()
         if backoffice:
-            ui.badge('Backoffice', color='secondary').classes('q-ml-sm gt-xs')
+            ui.badge('Backoffice', color='accent').classes('q-ml-sm gt-xs')
         ui.space()
         with ui.row().classes('items-center gap-1 gt-xs no-wrap'):
             for rotulo, destino in MENU[usuario.papel]:
                 if isinstance(destino, list):
-                    with ui.button(rotulo).props('flat no-caps color=primary icon-right=expand_more'), ui.menu():
+                    with ui.button(rotulo).props('flat no-caps color=white icon-right=expand_more'), ui.menu():
                         for sub, d in destino:
                             ui.menu_item(sub, on_click=lambda d=d: ui.navigate.to(d))
                 else:
-                    ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=primary')
+                    ui.button(rotulo, on_click=lambda d=destino: ui.navigate.to(d)).props('flat no-caps color=white')
         texto = f'Olá, {usuario.nome.split()[0]} ({como})'
         # O menu do backoffice é largo: a saudação só cabe em tela grande; no resto, fica no menu da conta
         visivel = 'gt-md' if backoffice else 'gt-sm'
@@ -196,16 +204,16 @@ def layout(usuario: Usuario):
             # Quem age por mais de um membro troca por aqui
             with (
                 ui.button(texto)
-                .props('flat no-caps color=grey-9 dense icon-right=expand_more')
+                .props('flat no-caps color=white dense icon-right=expand_more')
                 .classes(f'text-body2 q-ml-md {visivel}')
                 .style('max-width: 360px')
             ):
                 _menu_operar(opcoes)
         else:
             saudacao = ui.label(texto)
-            saudacao.classes(f'text-body2 text-grey-8 q-ml-md ellipsis {visivel}').style('max-width: 320px')
+            saudacao.classes(f'text-body2 text-white q-ml-md ellipsis {visivel}').style('max-width: 320px')
             saudacao.tooltip(quem)
-        with ui.button(icon='account_circle').props('flat round color=primary'), ui.menu():
+        with ui.button(icon='account_circle').props('flat round color=white'), ui.menu():
             ui.menu_item(quem).props('disable')
             if opcoes:
                 ui.separator()
@@ -235,11 +243,11 @@ def layout(usuario: Usuario):
 def layout_publico():
     """Páginas sem login: proposta de adesão, links recebidos por e-mail, caixa de e-mails simulada."""
     ui.colors(**CORES)
-    with ui.header().classes('bg-white text-dark shadow-1 q-px-md q-py-sm items-center no-wrap'):
+    with ui.header().classes('bg-primary text-white shadow-2 q-px-md q-py-sm items-center no-wrap'):
         with ui.link(target='/login').classes('no-underline'):
             marca()
         ui.space()
-        ui.button('Entrar', on_click=lambda: ui.navigate.to('/login')).props('flat no-caps color=primary')
+        ui.button('Entrar', on_click=lambda: ui.navigate.to('/login')).props('flat no-caps color=white')
     with ui.column().classes('w-full max-w-3xl mx-auto q-pa-md gap-4'):
         yield
 

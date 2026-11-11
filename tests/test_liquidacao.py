@@ -90,7 +90,7 @@ def test_pagamento_parcial_deixa_saldo(s, partes):
 
 
 def test_pagamento_adiantado_pula_a_etapa(s, partes):
-    r = registrado(s, partes, pagamento_adiantado=True)
+    r = registrado(s, partes, adiantamento='total')
     entregar(s, partes, r)
     assert r.estado == Estado.PAGO
 
@@ -141,3 +141,11 @@ def test_comprovante_so_para_quem_ve_o_registro(s, partes):
     with pytest.raises(NaoEncontrado):
         liquidacao.comprovante(s, partes['estranho'].usuario, c.id)
     assert s.query(EmailSimulado).filter_by(registro_id=r.id).count() > 0
+
+
+def test_adiantamento_parcial_abate_do_saldo(s, partes):
+    from app.services import liquidacao
+
+    r = registrado(s, partes, adiantamento='parcial', valor_adiantado=Decimal(1_000_000))
+    assert r.pagamento_adiantado and not r.adiantamento_total
+    assert liquidacao.saldo(r) == r.valor_total - Decimal(1_000_000)

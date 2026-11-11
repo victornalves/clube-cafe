@@ -6,6 +6,7 @@ diretor, procurador ou funcionário de uma ou mais empresas. Quem assina pela em
 """
 
 import secrets
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -226,6 +227,33 @@ def alterar_ativo(s: Session, operador: Usuario, membro_id: int, ativo: bool) ->
 def selecionaveis(s: Session) -> list[Membro]:
     """Quem pode ser parte de um registro: ativo, e todos os que assinam por ele aceitaram os termos."""
     return [m for m in s.scalars(select(Membro).options(_com_vinculos()).order_by(Membro.nome)) if m.apto()]
+
+
+MINIMO_BUSCA = 3
+LIMITE_BUSCA = 10
+
+
+def buscar(s: Session, termo: str) -> list[Membro]:
+    """A outra parte de um registro, pelo nome (ao menos 3 letras) ou pelo CPF/CNPJ exato. Sem lista de todos os
+    membros: só aparece quem bate com o que foi digitado (reunião 5). Os termos de privacidade autorizam a consulta
+    de quem é membro. Só devolve quem pode ser parte agora."""
+    termo = (termo or '').strip()
+    digitos = so_digitos(termo)
+    if len(digitos) in (11, 14) and not any(c.isalpha() for c in termo):
+        filtro = Membro.documento == digitos
+    elif len(termo) >= MINIMO_BUSCA:
+        # Sem acento e sem caixa, em Python: a Câmara tem poucos membros e o Postgres não tem unaccent instalado
+        procura = _sem_acento(termo)
+        consulta = select(Membro).options(_com_vinculos()).where(Membro.ativo).order_by(Membro.nome)
+        return [m for m in s.scalars(consulta) if procura in _sem_acento(m.nome) and m.apto()][:LIMITE_BUSCA]
+    else:
+        return []
+    achados = s.scalars(select(Membro).options(_com_vinculos()).where(filtro, Membro.ativo))
+    return [m for m in achados if m.apto()]
+
+
+def _sem_acento(texto: str) -> str:
+    return ''.join(c for c in unicodedata.normalize('NFD', texto.lower()) if unicodedata.category(c) != 'Mn')
 
 
 def vinculos_do_usuario(s: Session, usuario: Usuario) -> list[Vinculo]:

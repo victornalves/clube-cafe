@@ -22,6 +22,11 @@ COR_SITUACAO = {'aguardando_resposta': 'accent', 'em_assinatura': 'accent', 'ass
                 'recusado': 'grey-6', 'cancelado': 'grey-6'}  # fmt: skip
 
 
+def _frase(texto: str) -> str:
+    """Primeira letra maiúscula e ponto final; capitalize() deixaria o resto minúsculo (\"r$\")."""
+    return texto[:1].upper() + texto[1:] + '.'
+
+
 def _hora(momento) -> str:
     return momento.astimezone().strftime('%d/%m/%Y %H:%M')
 
@@ -127,7 +132,7 @@ def _bloco_pedido(usuario: Usuario | None, registro: Registro, vinculo: Vinculo 
                 + (f' ({p.proposto_por_usuario.nome})' if p.proposto_por.tipo_pessoa == TipoPessoa.PJ else '')
                 + f' em {_hora(p.criado_em)}'
             ).classes('text-caption text-grey-7')
-        ui.label(pedidos.resumo(p, registro).capitalize() + '.').classes('text-body1')
+        ui.label(_frase(pedidos.resumo(p, registro))).classes('text-body1')
         if p.motivo:
             ui.label(f'Motivo: {p.motivo}').classes('text-body2 text-grey-8')
         for clausula in pedidos.clausulas(p, registro):
@@ -273,11 +278,7 @@ def _dialogo_ajuste(usuario: Usuario, registro: Registro):
 
 def _dialogo_troca(usuario: Usuario, registro: Registro):
     with sessao() as s:
-        opcoes = {
-            m.id: m.nome
-            for m in membros.selecionaveis(s)
-            if m.id not in (registro.vendedor_id, registro.comprador_id, registro.corretor_id)
-        }
+        opcoes = {m.id: m.nome for m in membros.selecionaveis(s) if m.id not in registro.membro_ids()}
     with ui.dialog() as dialogo, ui.card().classes('w-full max-w-xl gap-3'):
         _cabecalho('Trocar o comprador', registro,
                    f'Outro membro assume no lugar de {registro.comprador.nome}, por aditivo: o contrato continua o '
@@ -374,7 +375,7 @@ def _dialogo_assinar(usuario: Usuario, p: Pedido, documento: str, registro: Regi
 
     with ui.dialog() as dialogo, ui.card().classes('w-full max-w-lg gap-3'):
         ui.label(f'Assinar o {documento} {p.numero}').classes('text-h6')
-        ui.label(pedidos.resumo(p, registro).capitalize() + '.').classes('text-body2')
+        ui.label(_frase(pedidos.resumo(p, registro))).classes('text-body2')
         aviso_simulado('Assinatura simulada. Na versão final, este passo abre o aplicativo do seu certificado digital.')
         _rodape(dialogo, 'Assinar (simulado)', 'draw', lambda: _executar(gravar, 'Assinatura registrada.', dialogo))
     dialogo.open()

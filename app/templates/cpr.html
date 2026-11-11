@@ -31,6 +31,7 @@
 </style>
 </head>
 <body>
+{% if previa %}<div style="position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: bold; color: rgba(168, 116, 58, .18); transform: rotate(-30deg); z-index: -1;">PRÉVIA</div>{% endif %}
 
 <div class="aviso">
   Gerado pelo MVP da Câmara do Comércio de Café a partir do documento-padrão (CPR V.1), com dados de demonstração e sem valor
@@ -91,7 +92,7 @@
   </td></tr>
   <tr><td class="rot">BENS ESSENCIAIS À ATIVIDADE DO EMITENTE (art. 5º, § 1º)</td><td>{{ nc }}</td></tr>
   <tr><td class="rot">ANTECIPAÇÃO DE PREÇO OU TROCA POR INSUMOS</td><td>
-    {% if registro.pagamento_adiantado %}( ) Não.  (X) Sim: R$ {{ nc }}, em {{ nc }}, {{ nc }} (em dinheiro ou insumos).
+    {% if registro.pagamento_adiantado %}( ) Não.  (X) Sim: R$ {{ registro.valor_adiantado_formatado or nc }}, em {{ nc }}, {{ nc }} (em dinheiro ou insumos).
     {% else %}(X) Não.  ( ) Sim.{% endif %}
   </td></tr>
   <tr><td class="rot">CONTRATO VINCULADO</td><td>

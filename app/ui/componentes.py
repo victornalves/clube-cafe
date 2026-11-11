@@ -43,6 +43,11 @@ def rotulo_membro(m: Membro) -> str:
     return f'{m.nome} · {formatar_documento(m.documento)} · {m.cidade}/{m.uf}'
 
 
+def local_membro(m: Membro) -> str:
+    """Cidade/UF no Brasil; cidade e país para quem é do exterior."""
+    return f'{m.cidade}/{m.uf}' if m.uf else f'{m.cidade}, {m.pais}'
+
+
 def entrega_por_extenso(registro: Registro) -> str:
     if not registro.entrega_mes or not registro.entrega_ano:
         return '—'
@@ -58,6 +63,16 @@ def resumo_objeto(registro: Registro) -> str:
 
 def valor_total(registro: Registro) -> str:
     return f'R$ {formatar_reais(registro.valor_total)}' if registro.valor_total else '—'
+
+
+def adiantamento(registro: Registro) -> str:
+    if not registro.pagamento_adiantado:
+        return 'Não'
+    if registro.adiantamento_total:
+        return f'Total, R$ {formatar_reais(registro.valor_adiantado)}'
+    if registro.valor_adiantado:
+        return f'Parcial, R$ {formatar_reais(registro.valor_adiantado)}'
+    return 'Parcial, valor não informado'
 
 
 def campo(rotulo: str, valor: str):
@@ -83,7 +98,7 @@ def parte(titulo: str, m: Membro | None):
             ui.label('Sem corretor neste contrato').classes('text-body1 text-grey-7')
             return
         ui.label(m.nome).classes('text-body1')
-        ui.label(f'{formatar_documento(m.documento)} · {m.cidade}/{m.uf}').classes('text-body2 text-grey-8')
+        ui.label(f'{formatar_documento(m.documento)} · {local_membro(m)}').classes('text-body2 text-grey-8')
         if m.tipo_pessoa == TipoPessoa.PJ:
             assinam = ' e '.join(f'{v.usuario.nome}, {v.funcao.lower()}' for v in m.signatarios())
             ui.label(f'Assina{"m" if len(m.signatarios()) > 1 else ""}: {assinam or "ninguém cadastrado"}').classes(
@@ -96,7 +111,10 @@ def detalhes_registro(registro: Registro, corrigir: Callable[[int], None] | None
     with bloco('Partes', corrigir and (lambda: corrigir(1))), ui.element('div').classes(grade):
         parte('Vendedor (emitente da CPR)', registro.vendedor)
         parte('Comprador (credor)', registro.comprador)
-        parte('Intermediário', registro.corretor)
+        if not registro.corretores:
+            parte('Corretor', None)
+        for m, lado in registro.corretores:
+            parte(f'Corretor {lado}', m)
     with bloco('Objeto, preço e entrega', corrigir and (lambda: corrigir(2))), ui.element('div').classes(grade):
         campo('Produto', PRODUTOS.get(registro.produto or '', ''))
         campo(
@@ -107,8 +125,8 @@ def detalhes_registro(registro: Registro, corrigir: Callable[[int], None] | None
         )
         campo('Preço por saca', f'R$ {formatar_reais(registro.preco_saca)}' if registro.preco_saca else '')
         campo('Valor total', valor_total(registro))
-        campo('Modalidade de liquidação', MODALIDADES[registro.modalidade.value][0])
+        campo('Liquidação', MODALIDADES[registro.modalidade.value][0])
         if registro.modalidade == ModalidadeLiquidacao.FISICA:
             campo('Região e armazém', f'{registro.regiao} · {registro.armazem}' if registro.armazem else '')
         campo('Prazo de entrega', entrega_por_extenso(registro))
-        campo('Pagamento adiantado', 'Sim' if registro.pagamento_adiantado else 'Não')
+        campo('Pagamento adiantado', adiantamento(registro))

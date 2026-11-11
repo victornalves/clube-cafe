@@ -25,6 +25,7 @@ PESSOAS = {
     'bruno': ('Bruno Teixeira Moraes', '73401596225'),
     'marta': ('Marta Yumi Sakamoto', '31845207904'),
     'rogerio': ('Rogério Pacheco Vilela', '70531928497'),
+    'beatriz': ('Beatriz Nogueira Lacerda', '63058127057'),
     'helena': ('Helena Duarte Ribeiro', '26371845071'),
     'claudia.ferraz': ('Cláudia Ferraz Pimentel', '59401728305'),
     'paulo': ('Paulo Henrique Tamashiro', '38120657462'),
@@ -72,6 +73,16 @@ MEMBROS = [
         uf='MG',
         corretor=True,
         vinculos=[('rogerio', 'Titular', True)],
+    ),
+    # Segunda corretora: um corretor de cada lado (reunião 5)
+    dict(
+        nome='Beatriz Nogueira Lacerda',
+        tipo_pessoa=TipoPessoa.PF,
+        documento='63058127057',
+        cidade='Santos',
+        uf='SP',
+        corretor=True,
+        vinculos=[('beatriz', 'Titular', True)],
     ),
     dict(
         nome='Cooperativa Agrária do Sul de Minas',

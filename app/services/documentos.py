@@ -55,12 +55,14 @@ def contexto(registro: Registro, emissao: date) -> dict:
             'mes_entrega': f'{MESES[registro.entrega_mes - 1]} de {registro.entrega_ano}',
             'vencimento': vencimento(registro).strftime('%d/%m/%Y'),
             'pagamento_adiantado': registro.pagamento_adiantado,
+            'adiantamento_total': registro.adiantamento_total,
+            'valor_adiantado_formatado': formatar_reais(registro.valor_adiantado) if registro.valor_adiantado else None,
             'emissao': emissao.strftime('%d/%m/%Y'),
             'emissao_extenso': f'{emissao.day} de {MESES[emissao.month - 1]} de {emissao.year}',
         },
         'vendedor': _parte(registro.vendedor),
         'comprador': _parte(registro.comprador),
-        'corretor': _parte(registro.corretor),
+        'corretores': [_parte(m) | {'lado': lado} for m, lado in registro.corretores],
     }
 
 
@@ -68,9 +70,20 @@ def renderizar(modelo: str, contexto: dict) -> bytes:
     return HTML(string=_jinja.get_template(modelo).render(contexto)).write_pdf()
 
 
-def gerar_pdf(tipo: TipoDocumento, registro: Registro, emissao: date) -> bytes:
-    html = _jinja.get_template(f'{tipo.value}.html').render(contexto(registro, emissao))
+def gerar_pdf(tipo: TipoDocumento, registro: Registro, emissao: date, previa: bool = False) -> bytes:
+    html = _jinja.get_template(f'{tipo.value}.html').render(contexto(registro, emissao) | {'previa': previa})
     return HTML(string=html).write_pdf()
+
+
+def previa(s: Session, usuario: Usuario, registro_id: int, tipo: TipoDocumento) -> tuple[bytes, str]:
+    """Contrato ou CPR do rascunho, com a marca PRÉVIA, para conferir antes de gerar o envelope (reunião 5)."""
+    if tipo not in (TipoDocumento.CONTRATO, TipoDocumento.CPR):
+        raise NaoEncontrado
+    registro = registros.rascunho_do_autor(s, usuario, registro_id)
+    if registros.pendencias_objeto(registro):
+        raise NaoEncontrado
+    nome = 'Contrato' if tipo == TipoDocumento.CONTRATO else 'CPR'
+    return gerar_pdf(tipo, registro, date.today(), previa=True), f'{nome} {registro.numero} (prévia).pdf'
 
 
 def gerar(registro: Registro, emissao: date) -> list[Documento]:

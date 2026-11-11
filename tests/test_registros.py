@@ -5,7 +5,7 @@ import pytest
 
 from app.domain.estados import Estado
 from app.domain.models import Papel, PapelNoRegistro
-from app.services import registros
+from app.services import membros, registros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 from app.services.registros import DadosObjeto, DadosPartes
 from tests import fabricas
@@ -32,6 +32,7 @@ def criar(s, partes, autor='vendedor', papel=V, corretor=False):
             partes['vendedor'].id,
             partes['comprador'].id,
             partes['corretor'].id if corretor else None,
+            partes['corretor'].id if corretor else None,
         ),
     )
 
@@ -42,9 +43,48 @@ def test_cria_rascunho_com_numero(s, partes):
     assert r.numero == f'CRTC-{date.today().year}-{r.id:04d}'
 
 
+@pytest.fixture
+def outro_corretor(s):
+    return fabricas.membro(s, corretor=True)
+
+
 def test_corretor_preenche_pelos_dois_lados(s, partes):
     r = criar(s, partes, autor='corretor', papel=CO, corretor=True)
-    assert r.corretor_id == partes['corretor'].id
+    assert r.corretor_vendedor_id == r.corretor_comprador_id == partes['corretor'].id
+    assert r.corretores == [(partes['corretor'], 'dos dois lados')]
+
+
+def test_um_corretor_de_cada_lado(s, partes, outro_corretor):
+    r = registros.criar_rascunho(
+        s, partes['corretor'].usuario,
+        DadosPartes(CO, partes['vendedor'].id, partes['comprador'].id, partes['corretor'].id, outro_corretor.id),
+    )  # fmt: skip
+    assert r.corretores == [(partes['corretor'], 'do vendedor'), (outro_corretor, 'do comprador')]
+    assert r.membro_ids() == {partes[q].id for q in ('vendedor', 'comprador', 'corretor')} | {outro_corretor.id}
+
+
+def test_so_um_lado_com_corretor(s, partes):
+    r = registros.criar_rascunho(
+        s, partes['vendedor'].usuario,
+        DadosPartes(V, partes['vendedor'].id, partes['comprador'].id, None, partes['corretor'].id),
+    )  # fmt: skip
+    assert r.corretores == [(partes['corretor'], 'do comprador')]
+
+
+def test_corretor_nao_pode_ser_vendedor_ou_comprador(s, partes):
+    with pytest.raises(ErroDeNegocio, match='dois papéis'):
+        registros.criar_rascunho(
+            s, partes['vendedor'].usuario,
+            DadosPartes(V, partes['vendedor'].id, partes['comprador'].id, partes['vendedor'].id),
+        )  # fmt: skip
+
+
+def test_busca_pelo_nome_sem_listar_todos(s, partes):
+    nome = partes['comprador'].nome
+    achados = membros.buscar(s, nome[:4].lower())
+    assert partes['comprador'] in achados
+    assert membros.buscar(s, 'ab') == []  # menos de 3 letras não busca
+    assert membros.buscar(s, partes['comprador'].documento) == [partes['comprador']]
 
 
 @pytest.mark.parametrize(

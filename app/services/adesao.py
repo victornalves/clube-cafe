@@ -6,6 +6,7 @@ Regras em regras-de-negocio.md §1; decisões do MVP em plano-mvp.md, Marco 4.
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, undefer
@@ -33,6 +34,15 @@ S = SituacaoProposta
 TAMANHO_MAXIMO = 10 * 1024 * 1024
 TIPOS_ACEITOS = {'application/pdf', 'image/jpeg', 'image/png'}
 VERSAO_TERMOS = '1'
+BRASIL = 'Brasil'
+# Aceitos antes de enviar a proposta (reunião 5); quem assina pelo candidato aceita de novo no link de assinatura
+DOCUMENTOS_ACEITE = (
+    'Termos de uso',
+    'Política de privacidade (LGPD)',
+    'Estatuto da Câmara',
+    'Regimento dos comitês',
+    'Contratos-padrão e padrões de qualidade',
+)
 
 
 @dataclass
@@ -71,7 +81,12 @@ class DadosProposta:
     uf: str
     proponentes: list[DadosProponente]
     propriedade: str | None = None
-    sacas_safra: int | None = None
+    sacas_safra: int | None = None  # só do produtor
+    latitude: Decimal | None = None  # só do produtor
+    longitude: Decimal | None = None
+    pais: str = BRASIL
+    tipo_pessoa: TipoPessoa | None = None  # escolhido na tela; se vier, o documento tem de bater
+    aceite_termos: bool = False
     representantes: list[DadosRepresentante] = field(default_factory=list)  # só na PJ
     corretor_nome: str | None = None
     corretor_email: str | None = None
@@ -99,8 +114,14 @@ def _token() -> str:
     return secrets.token_urlsafe(24)
 
 
-def _telefone_valido(telefone: str) -> bool:
+def _telefone_valido(telefone: str, exterior: bool = False) -> bool:
+    if exterior:
+        return 8 <= len(so_digitos(telefone)) <= 15  # formato internacional, com o código do país
     return len(so_digitos(telefone)) in (10, 11)
+
+
+def exterior(pais: str | None) -> bool:
+    return (pais or BRASIL).strip().lower() != BRASIL.lower()
 
 
 def _validar_arquivo(arquivo: Arquivo, rotulo: str) -> list[str]:
@@ -116,10 +137,25 @@ def _validar(dados: DadosProposta) -> list[str]:
     """Reprova formato, nunca aprova mérito (RN-06)."""
     erros = []
     documento = so_digitos(dados.documento)
+    fora = exterior(dados.pais)
     if len(documento) == 11 and not cpf_valido(documento) or len(documento) == 14 and not cnpj_valido(documento):
         erros.append('CPF ou CNPJ inválido.')
     elif len(documento) not in (11, 14):
-        erros.append('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).')
+        # Quem é do exterior também precisa de CPF ou CNPJ brasileiro: a B3 identifica as partes por eles
+        erros.append('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos), mesmo para quem é do exterior.')
+    elif dados.tipo_pessoa == TipoPessoa.PJ and len(documento) != 14:
+        erros.append('Para empresa, informe o CNPJ.')
+    elif dados.tipo_pessoa == TipoPessoa.PF and len(documento) != 11:
+        erros.append('Para pessoa física, informe o CPF.')
+    if not dados.aceite_termos:
+        erros.append('Aceite os termos de uso, a política de privacidade e o estatuto da Câmara.')
+    if not (dados.pais or '').strip():
+        erros.append('Informe o país.')
+    if dados.atuacao == Atuacao.PRODUTOR:
+        if (dados.latitude is None) != (dados.longitude is None):
+            erros.append('Informe latitude e longitude juntas.')
+        elif dados.latitude is not None and not (-90 <= dados.latitude <= 90 and -180 <= dados.longitude <= 180):
+            erros.append('Coordenadas fora da faixa: latitude de -90 a 90, longitude de -180 a 180.')
     emails_vistos = {dados.email.strip().lower()}
     if len(documento) == 14:
         if not dados.representantes:
@@ -146,12 +182,13 @@ def _validar(dados: DadosProposta) -> list[str]:
     for campo, rotulo in [('nome', 'o nome ou a razão social'), ('cidade', 'o município')]:
         if not (getattr(dados, campo) or '').strip():
             erros.append(f'Informe {rotulo}.')
-    if len((dados.uf or '').strip()) != 2:
+    if not fora and len((dados.uf or '').strip()) != 2:
         erros.append('Escolha o estado.')
     if not email_valido(dados.email):
         erros.append('E-mail do candidato inválido.')
-    if not _telefone_valido(dados.telefone):
-        erros.append('Telefone do candidato precisa ter DDD e 8 ou 9 dígitos.')
+    if not _telefone_valido(dados.telefone, fora):
+        erros.append('Telefone do candidato precisa ter o código do país.' if fora
+                     else 'Telefone do candidato precisa ter DDD e 8 ou 9 dígitos.')  # fmt: skip
     if dados.corretor_email is not None and (
         not (dados.corretor_nome or '').strip() or not email_valido(dados.corretor_email)
     ):
@@ -168,7 +205,7 @@ def _validar(dados: DadosProposta) -> list[str]:
         elif p.email.strip().lower() in emails_vistos:
             erros.append(f'Proponente {i}: o e-mail repete o do candidato ou do outro proponente.')
         emails_vistos.add(p.email.strip().lower())
-        if not _telefone_valido(p.telefone):
+        if not _telefone_valido(p.telefone, exterior=len(so_digitos(p.telefone)) > 11):
             erros.append(f'Proponente {i}: telefone precisa ter DDD e 8 ou 9 dígitos.')
         if p.carta is None:
             erros.append(f'Proponente {i}: anexe a carta de recomendação.')
@@ -257,6 +294,8 @@ def enviar_proposta(s: Session, dados: DadosProposta) -> PropostaAdesao:
         raise DocumentoDeMembroAtivo
 
     pj = len(documento) == 14
+    produtor = dados.atuacao == Atuacao.PRODUTOR
+    fora = exterior(dados.pais)
     proposta = PropostaAdesao(
         situacao=S.AGUARDANDO_ASSINATURAS.value,
         corretor_nome=(dados.corretor_nome or '').strip() or None,
@@ -269,8 +308,13 @@ def enviar_proposta(s: Session, dados: DadosProposta) -> PropostaAdesao:
         telefone=so_digitos(dados.telefone),
         propriedade=(dados.propriedade or '').strip() or None,
         cidade=dados.cidade.strip(),
-        uf=dados.uf.strip().upper(),
-        sacas_safra=dados.sacas_safra,
+        uf='' if fora else dados.uf.strip().upper(),
+        pais=BRASIL if not fora else dados.pais.strip(),
+        # Volume e coordenadas só do produtor (reunião 5)
+        sacas_safra=dados.sacas_safra if produtor else None,
+        latitude=dados.latitude if produtor else None,
+        longitude=dados.longitude if produtor else None,
+        termos_aceitos_em=_agora(),
         assinaturas_vencem_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
     )
     if pj:
@@ -553,7 +597,7 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
             s, TipoEmail.ADESAO_APROVADA, para_nome=pessoa.nome, para_email=pessoa.email, proposta_id=proposta.id,
             assunto=f'{proposta.numero}: bem-vindo à Câmara do Comércio de Café',
             corpo=f'A proposta de {proposta.nome} foi aprovada pelo comitê de admissão. {acesso} '
-            'No primeiro acesso, você assina os termos da Câmara; depois disso, já pode registrar contratos.',
+            'Os termos da Câmara você já aceitou ao assinar a proposta: é só entrar e registrar contratos.',
             link=link, rotulo_link=rotulo,
         )  # fmt: skip
     return proposta
@@ -590,10 +634,20 @@ def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
         nome=proposta.nome,
         cidade=proposta.cidade,
         uf=proposta.uf,
+        pais=proposta.pais,
         propriedade=proposta.propriedade,
+        latitude=proposta.latitude,
+        longitude=proposta.longitude,
         corretor=proposta.atuacao == Atuacao.CORRETOR,
+        # Quem assinou a proposta aceitou os termos ali: não assina de novo no primeiro acesso (reunião 5)
         vinculos=[
-            Vinculo(usuario=pessoa, funcao=(sig.funcao or 'Representante') if pj else 'Titular', assina=True)
+            Vinculo(
+                usuario=pessoa,
+                funcao=(sig.funcao or 'Representante') if pj else 'Titular',
+                assina=True,
+                termos_aceitos_em=sig.assinado_em,
+                termos_versao=VERSAO_TERMOS,
+            )
             for sig, pessoa in pessoas
         ],
     )

@@ -10,7 +10,7 @@ from app.ui.tema import pagina, titulo_pagina
 
 
 def _contraparte(registro: Registro, eu: Membro) -> str:
-    if eu.id == registro.corretor_id:
+    if eu.id in registro.corretor_ids():
         return f'{registro.vendedor.nome} → {registro.comprador.nome}'
     outro = registro.comprador if eu.id == registro.vendedor_id else registro.vendedor
     lado = 'Comprador' if outro is registro.comprador else 'Vendedor'
@@ -39,7 +39,7 @@ def meus_registros(usuario: Usuario):
     with ui.row().classes('w-full items-end justify-between'):
         titulo_pagina('Meus registros', 'Contratos em que você é parte.')
         ui.button('Novo registro', icon='add', on_click=lambda: ui.navigate.to('/registros/novo')).props(
-            'unelevated no-caps'
+            'outline no-caps'
         )
 
     if not lista:

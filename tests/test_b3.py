@@ -114,3 +114,11 @@ def test_prazo_legal_em_dias_uteis():
     assert prazos.limite_legal(date(2026, 11, 3), 30) == date(2026, 12, 16)
     assert prazos.dias_uteis_entre(date(2026, 11, 19), date(2026, 11, 23)) == 1
     assert prazos.dias_uteis_entre(date(2026, 11, 23), date(2026, 11, 19)) == -1
+
+
+def test_prazo_do_documento_limitado_a_999_dias():
+    from app.domain.b3 import prazo_dias
+
+    assert prazo_dias(date(2026, 11, 11), date(2027, 12, 31)) == 415
+    # O vencimento real pode passar de 999 dias; a B3 recebe 999 (reunião 5)
+    assert prazo_dias(date(2026, 11, 11), date(2029, 12, 31)) == 999

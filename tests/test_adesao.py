@@ -30,6 +30,7 @@ def dados(**kwargs) -> DadosProposta:
         uf='MG',
         propriedade='Fazenda Boa Esperança',
         sacas_safra=4500,
+        aceite_termos=True,
         proponentes=[
             DadosProponente('Helena Prado', 'helena@teste.com', '(35) 98888-0000', PDF),
             DadosProponente('Raimundo Castilho', 'raimundo@teste.com', '(35) 97777-0000', PDF),
@@ -196,7 +197,9 @@ def test_aprovacao_cria_membro_sem_senha_e_o_primeiro_acesso_completa(s, operado
     assert usuario.cpf == p.documento  # PF: a pessoa é o titular
     assert usuario.senha_hash is None
     assert auth.autenticar(s, usuario.email, 'qualquer') is None  # sem senha, sem sessão (RN-32)
-    assert not p.membro.apto()  # termos pendentes: ainda não pode ser parte de registro
+    # Os termos foram aceitos na assinatura da proposta (reunião 5): já pode ser parte de registro
+    assert p.membro.apto()
+    assert p.membro.vinculos[0].termos_aceitos_em == p.candidatos()[0].assinado_em
 
     token = usuario.convite_token
     assert emails.da_proposta(s, p.id)[-1].link == f'/acesso/{token}'
@@ -206,10 +209,7 @@ def test_aprovacao_cria_membro_sem_senha_e_o_primeiro_acesso_completa(s, operado
     assert auth.autenticar(s, usuario.email, 'senha-forte-1') == usuario
     assert usuario.convite_token is None
 
-    assert adesao.precisa_assinar_termos(s, usuario)
-    adesao.assinar_termos(s, usuario)
-    assert not adesao.precisa_assinar_termos(s, usuario)
-    assert p.membro.apto()
+    assert not adesao.precisa_assinar_termos(s, usuario)  # o primeiro acesso não passa pela tela de termos
 
 
 def test_backoffice_so_para_operador(s):
@@ -292,7 +292,7 @@ def test_empresa_com_dois_que_assinam(s, operador):
     assert [(v.usuario.nome, v.funcao, v.assina) for v in p.membro.vinculos] == [
         ('Lia Campos', 'Sócia-administradora', True), ('Davi Campos', 'Sócio', True),
     ]  # fmt: skip
-    assert len(p.membro.termos_pendentes()) == 2  # cada um aceita os termos no primeiro acesso
+    assert p.membro.termos_pendentes() == []  # cada um aceitou os termos ao assinar a proposta
 
 
 def test_empresa_sem_quem_assine_ou_com_cpf_repetido(s):
@@ -304,3 +304,40 @@ def test_empresa_sem_quem_assine_ou_com_cpf_repetido(s):
             s, dados(documento=fabricas.cnpj_valido(655), representantes=[rep, DadosRepresentante(
                 'Lia 2', rep.cpf, 'lia2@x.com', 'Sócia')])
         )  # fmt: skip
+
+
+def test_proposta_exige_aceite_dos_termos(s):
+    with pytest.raises(ErroDeNegocio, match='Aceite os termos'):
+        adesao.enviar_proposta(s, dados(aceite_termos=False))
+    p = adesao.enviar_proposta(s, dados())
+    assert p.termos_aceitos_em is not None
+
+
+def test_volume_e_coordenadas_so_do_produtor(s):
+    from decimal import Decimal
+
+    p = adesao.enviar_proposta(
+        s, dados(atuacao=Atuacao.COMERCIANTE, latitude=Decimal('-21.5'), longitude=Decimal('-45.4'))
+    )
+    assert p.sacas_safra is None and p.latitude is None
+    p = adesao.enviar_proposta(
+        s, dados(documento='338.417.250-74', email='outro@teste.com', latitude=Decimal('-21.5'),
+                 longitude=Decimal('-45.4'))
+    )  # fmt: skip
+    assert p.sacas_safra == 4500 and p.latitude == Decimal('-21.5')
+    with pytest.raises(ErroDeNegocio, match='faixa'):
+        adesao.enviar_proposta(s, dados(latitude=Decimal(-95), longitude=Decimal(0)))
+
+
+def test_candidato_do_exterior_com_cpf_brasileiro(s):
+    p = adesao.enviar_proposta(s, dados(pais='Colômbia', uf='', telefone='+57 310 555 0000'))
+    assert p.pais == 'Colômbia' and p.uf == ''
+    with pytest.raises(ErroDeNegocio, match='mesmo para quem é do exterior'):
+        adesao.enviar_proposta(s, dados(pais='Colômbia', uf='', telefone='+57 310 555 0000', documento='123'))
+
+
+def test_tipo_escolhido_tem_de_bater_com_o_documento(s):
+    from app.domain.models import TipoPessoa
+
+    with pytest.raises(ErroDeNegocio, match='Para empresa, informe o CNPJ'):
+        adesao.enviar_proposta(s, dados(tipo_pessoa=TipoPessoa.PJ))

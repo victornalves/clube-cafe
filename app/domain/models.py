@@ -58,8 +58,12 @@ class Membro(Base):
     documento: Mapped[str] = mapped_column(String(14), unique=True)  # CPF ou CNPJ, só dígitos
     nome: Mapped[str] = mapped_column(String(200))  # nome ou razão social
     cidade: Mapped[str] = mapped_column(String(100))
-    uf: Mapped[str] = mapped_column(String(2))
+    uf: Mapped[str] = mapped_column(String(2))  # vazio para quem é do exterior
+    pais: Mapped[str] = mapped_column(String(60), default='Brasil', server_default='Brasil')
     propriedade: Mapped[str | None] = mapped_column(String(200))
+    # Coordenadas da propriedade, do produtor (reunião 5)
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     matricula_imovel: Mapped[str | None] = mapped_column(String(200))
     corretor: Mapped[bool] = mapped_column(default=False)
     ativo: Mapped[bool] = mapped_column(default=True)
@@ -177,7 +181,9 @@ class Registro(Base):
     papel_autor: Mapped[PapelNoRegistro] = mapped_column(Enum(PapelNoRegistro, native_enum=False, length=20))
     vendedor_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
     comprador_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
-    corretor_id: Mapped[int | None] = mapped_column(ForeignKey('membro.id'))
+    # Até dois corretores, um de cada lado; o mesmo pode atender os dois (reunião 5, pendência 1.72)
+    corretor_vendedor_id: Mapped[int | None] = mapped_column(ForeignKey('membro.id'))
+    corretor_comprador_id: Mapped[int | None] = mapped_column(ForeignKey('membro.id'))
 
     # Objeto, preço e entrega: vazios enquanto o rascunho não passou da etapa 2
     produto: Mapped[str | None] = mapped_column(String(30))
@@ -190,6 +196,8 @@ class Registro(Base):
     entrega_mes: Mapped[int | None]
     entrega_ano: Mapped[int | None]
     pagamento_adiantado: Mapped[bool] = mapped_column(default=False)
+    # Quanto o comprador já adiantou: o valor total, ou parte dele (reunião 5)
+    valor_adiantado: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     modalidade: Mapped[ModalidadeLiquidacao] = mapped_column(
         Enum(ModalidadeLiquidacao, native_enum=False, length=20), default=ModalidadeLiquidacao.FISICA
     )
@@ -217,7 +225,8 @@ class Registro(Base):
     responsavel: Mapped[Usuario | None] = relationship(foreign_keys=[responsavel_id])
     vendedor: Mapped[Membro] = relationship(foreign_keys=[vendedor_id])
     comprador: Mapped[Membro] = relationship(foreign_keys=[comprador_id])
-    corretor: Mapped[Membro | None] = relationship(foreign_keys=[corretor_id])
+    corretor_vendedor: Mapped[Membro | None] = relationship(foreign_keys=[corretor_vendedor_id])
+    corretor_comprador: Mapped[Membro | None] = relationship(foreign_keys=[corretor_comprador_id])
     armazem_credenciado: Mapped[Armazem | None] = relationship()
     pagamentos: Mapped[list['Pagamento']] = relationship(order_by='Pagamento.id')
     aceites: Mapped[list['AceiteRegistro']] = relationship(order_by='AceiteRegistro.id')
@@ -241,8 +250,23 @@ class Registro(Base):
     def valor_total(self) -> Decimal | None:
         return self.sacas * self.preco_saca if self.sacas and self.preco_saca else None
 
+    @property
+    def adiantamento_total(self) -> bool:
+        return self.pagamento_adiantado and self.valor_total is not None and self.valor_adiantado == self.valor_total
+
+    @property
+    def corretores(self) -> list[tuple[Membro, str]]:
+        """Cada corretor uma vez, com o lado que atende: do vendedor, do comprador ou dos dois lados."""
+        v, c = self.corretor_vendedor, self.corretor_comprador
+        if v is not None and c is not None and v.id == c.id:
+            return [(v, 'dos dois lados')]
+        return [(m, lado) for m, lado in ((v, 'do vendedor'), (c, 'do comprador')) if m is not None]
+
+    def corretor_ids(self) -> set[int]:
+        return {i for i in (self.corretor_vendedor_id, self.corretor_comprador_id) if i}
+
     def membro_ids(self) -> set[int]:
-        return {i for i in (self.vendedor_id, self.comprador_id, self.corretor_id) if i}
+        return {i for i in (self.vendedor_id, self.comprador_id) if i} | self.corretor_ids()
 
 
 class Pagamento(Base):
@@ -497,8 +521,8 @@ class CprNaB3Simulada(Base):
 class Atuacao(enum.StrEnum):
     PRODUTOR = 'produtor'
     COOPERATIVA = 'cooperativa'
-    EXPORTADORA = 'exportadora'
-    TORREFADORA = 'torrefadora'
+    COMERCIANTE = 'comerciante'
+    INDUSTRIAL = 'industrial'  # era "torrefadora" (reunião 5)
     CORRETOR = 'corretor'
 
 
@@ -525,8 +549,13 @@ class PropostaAdesao(Base):
     telefone: Mapped[str] = mapped_column(String(20))
     propriedade: Mapped[str | None] = mapped_column(String(200))
     cidade: Mapped[str] = mapped_column(String(100))
-    uf: Mapped[str] = mapped_column(String(2))
-    sacas_safra: Mapped[int | None]
+    uf: Mapped[str] = mapped_column(String(2))  # vazio para quem é do exterior
+    pais: Mapped[str] = mapped_column(String(60), default='Brasil', server_default='Brasil')
+    sacas_safra: Mapped[int | None]  # só do produtor
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))  # só do produtor
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    # Termos de uso, política de privacidade (LGPD) e estatuto, aceitos por quem enviou (reunião 5)
+    termos_aceitos_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     assinaturas_vencem_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

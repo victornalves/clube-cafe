@@ -32,6 +32,7 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | `bruno@membro.demo` | Tostado Brasil: analista, opera sem assinar |
 | `marta@membro.demo` | Membro, produtora PF |
 | `rogerio@membro.demo` | Membro, corretor |
+| `beatriz@membro.demo` | Membro, corretora (do comprador no CRTC-2026-0016) |
 | `helena@membro.demo` | Diretora da Cooperativa Agrária (PJ, vendedora) e produtora PF: troca de membro no cabeçalho |
 | `claudia.ferraz@membro.demo` | Membro, Exportadora Monte Verde (PJ, compradora) |
 | `paulo@membro.demo` | Membro, Café Aurora Exportação (PJ, compradora) |
@@ -50,7 +51,7 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0005 | Janela expirada | Helena reabre ou cancela |
 | CRTC-2026-0006 | Rascunho pela metade | José continua de onde parou |
 | CRTC-2026-0007 | Rascunho pronto | Marta gera o envelope e a pré-validação barra: falta matrícula |
-| PROP-2026-0001 | Proposta pronta para o comitê | Relatório para a reunião, registrar a decisão, e o aprovado cria a senha e assina os termos pela caixa de e-mails |
+| PROP-2026-0001 | Proposta pronta para o comitê | Relatório para a reunião, registrar a decisão, e o aprovado cria a senha pela caixa de e-mails e já entra: os termos ele aceitou na proposta |
 | PROP-2026-0002 | Proposta aguardando assinatura | O proponente de fora da Câmara assina pelo link, na caixa de e-mails |
 | PROP-2026-0003 | Proposta de empresa, 3 de 4 assinaturas | Lia já assinou pela Torrefação Serra Azul; falta o Davi, o outro sócio (assinatura conjunta) |
 | PROP-2026-0004 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
@@ -62,7 +63,8 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0013 | Pedido de prorrogação aguardando resposta | Cláudia F., pela Monte Verde, aceita; as duas partes assinam o aditivo e o prazo muda (tela 29) |
 | CRTC-2026-0014 | Distrato em assinatura | A cooperativa já assinou; Rodrigo e Fernanda, da Tostado, assinam e a CPR é baixada (tela 30) |
 | CRTC-2026-0015 | Em ocorrência | A Café Aurora informou café diferente do combinado; o backoffice encerra em *Pendências* (tela 31) |
-| CRTC-2026-0016 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
+| CRTC-2026-0016 | Registrado, um corretor de cada lado | Rogério pelo vendedor, Beatriz pela compradora; R$ 300 mil adiantados, que abatem do saldo |
+| CRTC-2026-0017 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
 
 Armazéns: cinco credenciados, em três regiões. O Armazém Geral Franca está **suspenso**, então a Mogiana não aparece no formulário do registro; reativá-lo em *Cadastros › Armazéns credenciados* traz a região de volta.
 

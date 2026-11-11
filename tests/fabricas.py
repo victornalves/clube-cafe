@@ -108,6 +108,7 @@ def rascunho(s, partes, corretor=False, **objeto):
             partes['vendedor'].id,
             partes['comprador'].id,
             partes['corretor'].id if corretor else None,
+            partes['corretor'].id if corretor else None,
         ),
     )
     dados = dict(

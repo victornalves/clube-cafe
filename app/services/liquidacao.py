@@ -67,8 +67,13 @@ def total_pago(registro: Registro) -> Decimal:
     return sum((p.valor for p in registro.pagamentos), Decimal(0))
 
 
+def adiantado(registro: Registro) -> Decimal:
+    return registro.valor_adiantado or Decimal(0) if registro.pagamento_adiantado else Decimal(0)
+
+
 def saldo(registro: Registro) -> Decimal:
-    return registro.valor_total - total_pago(registro)
+    """O que falta pagar: o valor do contrato menos o adiantado antes do registro e os recebimentos confirmados."""
+    return registro.valor_total - adiantado(registro) - total_pago(registro)
 
 
 def aceites(registro: Registro) -> dict[int, AceiteRegistro]:
@@ -149,10 +154,11 @@ def informar_entrega(s: Session, usuario: Usuario, registro_id: int, dados: Dado
         f'em {dados.entregue_em:%d/%m/%Y} (recibo {registro.recibo_armazem})',
     )  # fmt: skip
     avisos.entrega(s, registro)
-    if registro.pagamento_adiantado:
+    if registro.pagamento_adiantado and saldo(registro) <= 0:
         transicionar(
             s, registro, 'pagamento_adiantado', Quem.SISTEMA, autor=None,
-            descricao='O pagamento foi adiantado ao vendedor (marcado no registro): a etapa de pagamento foi pulada',
+            descricao='O pagamento foi adiantado integralmente ao vendedor (marcado no registro): a etapa de '
+            'pagamento foi pulada',
         )  # fmt: skip
     return registro
 
