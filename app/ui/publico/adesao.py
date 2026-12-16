@@ -1,6 +1,8 @@
 """Telas públicas da adesão: 02 (propor), 02b (enviada), 02c (assinar por link), diligência, criar senha e caixa simulada."""
 
-from fastapi import Response
+from urllib.parse import urlsplit
+
+from fastapi import Request, Response
 from fastapi.responses import RedirectResponse
 from nicegui import app, events, ui
 
@@ -16,7 +18,7 @@ from app.services.adesao import (
 )
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 from app.ui.componentes import bloco, notificar_erros
-from app.ui.tema import INICIO, aviso_simulado, layout_publico, titulo_pagina
+from app.ui.tema import INICIO, aviso_simulado, layout, layout_publico, titulo_pagina, usuario_logado
 
 # Textos simulados; os definitivos vêm do escritório (Vinícius, reunião 5)
 TEXTOS_ACEITE = {
@@ -96,13 +98,49 @@ def termos_endereco_antigo():
     return RedirectResponse('/termos-do-clube')
 
 
+# De onde a pessoa costuma chegar aos termos, para o rótulo do "Voltar"
+ORIGENS_TERMOS = {
+    '/': 'Voltar para a página inicial',
+    '/adesao': 'Voltar para a proposta de adesão',
+    '/login': 'Voltar para o login',
+    '/conta': 'Voltar para Minha conta',
+    '/registros': 'Voltar para Meus registros',
+    '/notificacoes': 'Voltar para Notificações',
+}
+
+
+def _voltar_dos_termos(request: Request, usuario) -> None:
+    """Volta para a tela de onde a pessoa veio (pelo histórico, que guarda filtros e rolagem); sem origem conhecida,
+    para o Início de quem está logado ou para a landing."""
+    inicio = INICIO[usuario.papel] if usuario else '/'
+    destino, rotulo = inicio, 'Voltar para o Início' if usuario else 'Voltar para a página inicial'
+    origem = urlsplit(request.headers.get('referer', ''))
+    veio_daqui = origem.netloc == request.url.netloc and origem.path != '/termos-do-clube'
+    if veio_daqui:
+        destino = origem.path + (f'?{origem.query}' if origem.query else '')
+        rotulo = ORIGENS_TERMOS.get(origem.path, 'Voltar para a página anterior')
+        if usuario and origem.path == inicio:
+            rotulo = 'Voltar para o Início'
+    link = ui.link(f'← {rotulo}', destino).classes('cc-voltar-inicio')
+    if veio_daqui:
+        # Com histórico, volta de fato (mantém o estado da tela); aberto numa aba nova, segue o link
+        link.on('click', js_handler='(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }')
+
+
+def _conteudo_termos():
+    titulo_pagina('Termos do Clube', 'O que cada membro aceita ao aderir ao Clube.')
+    aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
+    with ui.card().classes('w-full'):
+        _textos_dos_termos()
+
+
 @ui.page('/termos-do-clube', title='Termos do Clube · Clube do Café')
-def termos_do_clube():
-    with layout_publico():
-        titulo_pagina('Termos do Clube', 'O que o candidato aceita ao propor adesão.')
-        aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
-        with ui.card().classes('w-full'):
-            _textos_dos_termos()
+def termos_do_clube(request: Request):
+    # Logado, os termos abrem dentro do painel, com o menu; sem login, na área pública
+    usuario = usuario_logado()
+    with layout(usuario, '/termos-do-clube') if usuario else layout_publico(), ui.column().classes('w-full gap-4'):
+        _voltar_dos_termos(request, usuario)
+        _conteudo_termos()
 
 
 def _resumo(proposta: PropostaAdesao) -> dict:

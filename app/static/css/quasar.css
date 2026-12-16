@@ -96,6 +96,9 @@ body { font-size: 17px; line-height: 26px; }
 @media (max-width: 599px) { .cc-display { font-size: 32px; line-height: 38px; } .cc-cabecalho h1 { font-size: 28px; line-height: 34px; } }
 .cc-sobretitulo { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-suave); }
 .cc-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--espaco-4); }
+/* Cada ui.html vem num div: ele e o cartão esticam juntos, e os cartões da linha ficam da mesma altura */
+.cc-indicadores > div { display: flex; }
+.cc-indicadores > div > .cc-indicador { flex: 1; }
 .cc-indicador { background: var(--superficie); border-radius: var(--raio-md); box-shadow: var(--sombra-bloco); padding: var(--espaco-4); display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; }
 a.cc-indicador:hover { box-shadow: var(--sombra-flutuante); }
 .cc-indicador .rotulo { font-size: 14px; line-height: 20px; color: var(--tinta-suave); }

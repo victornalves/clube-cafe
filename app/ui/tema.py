@@ -337,7 +337,7 @@ def layout_publico(larga: bool = False):
     with ui.header().classes('cc-barra items-center no-wrap'):
         marca('/')
         ui.space()
-        ui.button('Entrar', icon='login', on_click=lambda: ui.navigate.to('/login')).props('flat no-caps')
+        ui.button('Entrar', icon='login', on_click=lambda: ui.navigate.to('/login')).props('flat no-caps color=white')
     with ui.element('main').classes(f'cc-pagina-publica{" larga" if larga else ""}'):
         yield
 

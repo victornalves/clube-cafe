@@ -164,7 +164,7 @@ def tela_inicio(usuario: Usuario):
                       tom='atencao' if resumo.em_assinatura else '', link='/registros?filtro=assinatura')  # fmt: skip
             indicador('Sacas em aberto', formatar_inteiro(resumo.sacas_em_aberto), 'Ainda não liquidadas')
             indicador('Valor em aberto', formatar_reais_curto(resumo.valor_em_aberto),
-                      f'R$ {formatar_reais(resumo.valor_em_aberto)} nos contratos em vigor')  # fmt: skip
+                      f'R$ {formatar_reais(resumo.valor_em_aberto)} em vigor')  # fmt: skip
             indicador('Liquidados no ano', formatar_inteiro(resumo.liquidados_no_ano), str(datetime.now().year))
 
         with ui.element('div').classes('grid grid-cols-1 lg:grid-cols-3 gap-5 w-full items-start'):
