@@ -363,3 +363,7 @@ def test_dados_de_teste_do_assistente_passam_na_validacao():
     assert etapa_do_erro('Telefone do candidato precisa ter DDD e 8 ou 9 dígitos.') == 'contato'
     assert etapa_do_erro('Quem assina pela empresa (Ana): CPF inválido.') == 'assinam'
     assert etapa_do_erro('CPF ou CNPJ inválido.') == 'quem'
+
+
+def test_todo_tipo_de_email_tem_rotulo_na_caixa():
+    assert set(emails.ROTULO_TIPO) == set(TipoEmail)

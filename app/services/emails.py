@@ -26,6 +26,9 @@ ROTULO_TIPO = {
     TipoEmail.REGISTRO_OCORRENCIA: 'Registro · ocorrência',
     TipoEmail.CADASTRO_CONVITE: 'Cadastro · criar senha',
     TipoEmail.CADASTRO_VINCULO: 'Cadastro · novo vínculo',
+    TipoEmail.CODIGO_ASSINATURA: 'Assinatura · código de confirmação',
+    TipoEmail.ACESSO_PEDIDO: 'Acesso · pedido de inclusão ou saída',
+    TipoEmail.ACESSO_DECIDIDO: 'Acesso · pedido decidido',
 }
 
 
