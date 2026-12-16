@@ -314,3 +314,9 @@ a.cc-acao { text-decoration: none; color: inherit; }
   .cc-caixa-voltar { display: inline-block; }
   .cc-pagina-publica:has(.cc-caixa.com-mensagem) .cc-caixa-topo { display: none !important; }
 }
+
+/* Login: volta para a landing (16/12/2026) */
+.cc-voltar-inicio { font-size: 15px; font-weight: 600; color: var(--verde); text-decoration: none; }
+.cc-voltar-inicio:hover { text-decoration: underline; }
+.cc-marca-link { color: inherit; text-decoration: none; border-radius: var(--raio-md); }
+.cc-marca-link:focus-visible { outline: 3px solid var(--foco); outline-offset: 4px; }

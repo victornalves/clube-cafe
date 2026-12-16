@@ -40,7 +40,7 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 
 ### Roteiro de demonstração
 
-`scripts.demo` monta um registro em cada situação. Rodar logo antes de apresentar, porque a janela de assinatura começa a contar na hora; para uma reunião, `CLUBE_JANELA_ASSINATURA_MINUTOS=60` no `.env`.
+`scripts.demo` monta um registro em cada situação. O backoffice faz o mesmo pelo botão **Refazer a base de demonstração**, em *Configurações* (só com o login de demonstração ligado; pede para digitar APAGAR). Rodar logo antes de apresentar, porque a janela de assinatura começa a contar na hora; para uma reunião, `CLUBE_JANELA_ASSINATURA_MINUTOS=60` no `.env`.
 
 | Registro | Situação | Para mostrar |
 |---|---|---|

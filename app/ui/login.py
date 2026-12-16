@@ -3,12 +3,13 @@ from nicegui import app, ui
 
 from app.db import sessao
 from app.services import auth
+from app.ui.componentes import aviso
 from app.ui.tema import CORES, INICIO, entrar_como, marca_destaque, usuario_logado
 from app.ui.tema import entrar as entrar_sessao
 
 
 @ui.page('/login', title='Entrar · Clube do Café')
-def login():
+def login(base: str = '', registros: int = 0, propostas: int = 0):
     usuario = usuario_logado()
     if usuario is not None:
         return RedirectResponse(INICIO[usuario.papel])
@@ -27,7 +28,13 @@ def login():
         entrar_sessao(usuario)
 
     with ui.column().classes('items-center justify-center w-full max-w-3xl mx-auto q-px-md q-py-xl min-h-screen'):
-        with ui.column().classes('items-center q-mb-lg'):
+        with ui.row().classes('w-full'):
+            ui.link('← Voltar para a página inicial', '/').classes('cc-voltar-inicio')
+        if base == 'refeita':
+            aviso('Base de demonstração refeita',
+                  f'{registros} registros e {propostas} propostas, com as janelas de assinatura começando agora. '
+                  'Entre de novo para continuar.', tom='sucesso')  # fmt: skip
+        with ui.link(target='/').classes('cc-marca-link q-mb-lg').props('aria-label="Clube do Café, página inicial"'):
             marca_destaque()
         with ui.card().classes('w-full max-w-sm q-pa-lg'):
             email = ui.input('E-mail').props('outlined type=email autocomplete=username').classes('w-full')

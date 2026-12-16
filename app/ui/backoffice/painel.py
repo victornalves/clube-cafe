@@ -3,15 +3,17 @@
 from datetime import UTC, datetime
 from html import escape
 
-from nicegui import ui
+from nicegui import app, run, ui
 
 from app.db import sessao
 from app.domain.estados import NOME_INTERNO, Estado
 from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import Papel, Usuario
-from app.services import comunicados, painel, parametros
+from app.services import comunicados, demonstracao, painel, parametros
+from app.services.erros import ErroDeNegocio
 from app.ui.componentes import (
     acao,
+    aviso,
     bloco,
     botao,
     cabecalho,
@@ -165,6 +167,40 @@ def tela_configuracoes(operador: Usuario):
                 ui.label(f'Última alteração em {_hora(alterado[0])} por {alterado[1]}.').classes(
                     'text-body2 text-grey-7'
                 )
+
+        if demonstracao.disponivel():
+            with bloco('Base de demonstração', subtitulo='Para apresentar: volta tudo ao roteiro do README.'):
+                aviso(
+                    'Apaga todos os dados',
+                    'Registros, propostas, membros, e-mails, relatórios e a auditoria somem, e os cenários de '
+                    'demonstração são montados de novo, com as janelas de assinatura começando agora. Leva alguns '
+                    'segundos; depois você entra de novo.',
+                    tom='erro',
+                )
+                botao('Refazer a base de demonstração', lambda: dialogo_refazer(operador), tipo='perigo',
+                      icone_nome='restart_alt')  # fmt: skip
+
+
+def dialogo_refazer(operador: Usuario):
+    with ui.dialog() as dialogo, ui.card().classes('w-full cc-pilha').style('max-width: 520px'):
+        ui.label('Refazer a base de demonstração').classes('text-h6')
+        ui.label('Tudo o que existe hoje será apagado, sem volta. Para confirmar, digite '
+                 f'{demonstracao.CONFIRMACAO}.').classes('text-body2')  # fmt: skip
+        confirmacao = ui.input(f'Digite {demonstracao.CONFIRMACAO}').props('outlined autofocus').classes('w-full')
+
+        async def refazer():
+            try:
+                registros, propostas = await run.io_bound(demonstracao.refazer, operador, confirmacao.value)
+            except ErroDeNegocio as e:
+                ui.notify(str(e), type='negative')
+                return
+            app.storage.user.clear()
+            ui.navigate.to(f'/login?base=refeita&registros={registros}&propostas={propostas}')
+
+        with ui.row().classes('w-full justify-end gap-2'):
+            botao('Voltar', dialogo.close, tipo='texto')
+            botao('Apagar e refazer', refazer, tipo='perigo', icone_nome='restart_alt')
+    dialogo.open()
 
 
 @pagina('/backoffice/avisos', Papel.OPERADOR, 'Avisos aos membros')

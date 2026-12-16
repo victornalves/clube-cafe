@@ -387,6 +387,15 @@ def resumo():
             print(f'  {p.numero}  {p.situacao:<24} {p.nome}')
 
 
+def refazer() -> tuple[int, int]:
+    """Zera o banco e monta os cenários. Usado pelo comando e pelo botão das Configurações do backoffice."""
+    zerar()
+    seed.main()
+    montar()
+    with sessao() as s:
+        return len(s.scalars(select(Registro.id)).all()), len(s.scalars(select(PropostaAdesao.id)).all())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
@@ -396,9 +405,7 @@ def main():
     if not args.apagar_tudo:
         parser.error(f'isto apaga todos os dados de {engine.url.render_as_string(hide_password=True)}. '
                      'Repita com --apagar-tudo para confirmar.')  # fmt: skip
-    zerar()
-    seed.main()
-    montar()
+    refazer()
     with sessao() as s:
         janela = parametros.janela_minutos(s)
     print(f'Cenários montados (janela de assinatura: {janela} min):')
