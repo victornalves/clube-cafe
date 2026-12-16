@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.domain.models import AvisoClube, EmailSimulado, LeituraAviso, Papel, Usuario
 from app.services import eventos
@@ -48,7 +48,11 @@ def marcar_aviso_lido(s: Session, usuario: Usuario, aviso_id: int):
 
 def listar_avisos(s: Session, operador: Usuario) -> list[AvisoClube]:
     exigir_papel(operador, Papel.OPERADOR)
-    return list(s.scalars(select(AvisoClube).order_by(AvisoClube.publicado_em.desc())))
+    return list(
+        s.scalars(
+            select(AvisoClube).options(selectinload(AvisoClube.publicado_por)).order_by(AvisoClube.publicado_em.desc())
+        )
+    )
 
 
 def leituras(s: Session, aviso_id: int) -> int:

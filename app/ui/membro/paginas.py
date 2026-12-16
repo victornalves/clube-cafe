@@ -5,7 +5,7 @@ from nicegui import ui
 
 from app.db import sessao
 from app.domain.estados import VISAO_MEMBRO, Estado
-from app.domain.formatos import formatar_inteiro, formatar_reais
+from app.domain.formatos import formatar_inteiro, formatar_reais, formatar_reais_curto
 from app.domain.models import Membro, Papel, PerfilVinculo, Registro, TipoPessoa, Usuario
 from app.services import comunicados, envelopes, inicio, membros, registros
 from app.ui.componentes import (
@@ -163,7 +163,8 @@ def tela_inicio(usuario: Usuario):
             indicador('Em assinatura', formatar_inteiro(resumo.em_assinatura), 'Esperando as partes',
                       tom='atencao' if resumo.em_assinatura else '', link='/registros?filtro=assinatura')  # fmt: skip
             indicador('Sacas em aberto', formatar_inteiro(resumo.sacas_em_aberto), 'Ainda não liquidadas')
-            indicador('Valor em aberto', f'R$ {formatar_reais(resumo.valor_em_aberto)}', 'Dos contratos em vigor')
+            indicador('Valor em aberto', formatar_reais_curto(resumo.valor_em_aberto),
+                      f'R$ {formatar_reais(resumo.valor_em_aberto)} nos contratos em vigor')  # fmt: skip
             indicador('Liquidados no ano', formatar_inteiro(resumo.liquidados_no_ano), str(datetime.now().year))
 
         with ui.element('div').classes('grid grid-cols-1 lg:grid-cols-3 gap-5 w-full items-start'):

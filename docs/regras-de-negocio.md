@@ -44,6 +44,10 @@ Revisão com o Victor, a pedido do cliente. Mudam a marca, o cadastro e, princip
 | RN-153 | "Trocar comprador" sai da tela por ora. Antecipação, ajuste, distrato e ocorrência continuam | Cliente, 15/12/2026 | O botão não aparece no registro em vigor |
 | RN-154 | Cada vínculo pessoa–membro tem um **perfil**: administrador ou usuário, independente de assinar. O administrador vê as pessoas da empresa e pede inclusão ou saída; **todo pedido é aprovado pelo backoffice**, e quem entra aceita os termos antes de operar. Na pessoa física, o titular é o administrador | Cliente, 15/12/2026 | Administrador pede inclusão; a pessoa só ganha acesso depois da aprovação e do aceite |
 | RN-155 | A fila de pendências de envio continua só para a via B3. A integração real com a B3 será estudada antes de mexer nela | Cliente, 15/12/2026 | Registro pelo Clube nunca aparece em pendências da B3 |
+| RN-156 | Todo vínculo aceita os termos do Clube antes de operar, **inclusive quem não assina** (complementa RN-154). Quem só assina segue sendo o que conta para o membro estar apto | Cliente, 15/12/2026 | Pessoa incluída sem assinar cai na tela de termos no primeiro acesso |
+| RN-157 | O relatório do comitê de admissão é **guardado**: número REL-AAAA-NNNN, quem gerou, data da reunião e o PDF como saiu. Traz o resumo das propostas por situação e uma ficha por proposta. Se nada mudou desde o último (mesmas propostas, na mesma versão), o sistema **pergunta antes** de gerar outro igual | Cliente, 15/12/2026 | Gerar duas vezes seguidas: a segunda pergunta e oferece abrir o anterior |
+| RN-158 | Para papel, o relatório pode **juntar no mesmo PDF** as cartas e documentos anexados, com a identificação em cada página. Anexo que não abre como PDF ou imagem fica listado como fora do dossiê | Cliente, 15/12/2026 | Relatório com anexos tem as páginas das cartas, carimbadas |
+| RN-159 | Documentos e anexos **abrem na tela, sem baixar** (cada página vira imagem no servidor, o que funciona também no celular). Baixar continua possível | Cliente, 15/12/2026 | Ver a carta de um proponente sem download |
 
 ## 1. Proposta de adesão (era "Entrada no clube")
 

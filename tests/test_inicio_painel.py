@@ -64,6 +64,11 @@ def test_aviso_publicado_lido_e_retirado_com_auditoria(s, partes):
     assert tipos == {'aviso_publicado', 'aviso_retirado'}
     with pytest.raises(AcessoNegado):
         comunicados.publicar(s, membro, 'x', 'y')
+    # A tela do backoffice lê quem publicou depois de fechar a sessão
+    s.expire_all()
+    publicados = comunicados.listar_avisos(s, operador)
+    s.expunge_all()
+    assert publicados[0].publicado_por.nome == operador.nome
 
 
 def test_notificacao_so_de_quem_recebeu(s, partes):

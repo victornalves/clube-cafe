@@ -16,7 +16,18 @@ from weasyprint import HTML
 
 from app.db import engine, sessao
 from app.domain.models import Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
-from app.services import adesao, b3, envelopes, liquidacao, ocorrencias, parametros, pedidos, registros
+from app.services import (
+    acessos,
+    adesao,
+    b3,
+    comunicados,
+    envelopes,
+    liquidacao,
+    ocorrencias,
+    parametros,
+    pedidos,
+    registros,
+)
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DadosRepresentante
 from app.services.liquidacao import DadosEntrega, DadosPagamento
 from app.services.pedidos import DadosPedido
@@ -267,6 +278,7 @@ def montar():
         b3.definir_modo_simulador(s, c.operador, 'sucesso')
 
     montar_propostas()
+    montar_comunicados()
 
 
 def _carta(autor: str, candidato: str) -> Arquivo:
@@ -341,6 +353,29 @@ def montar_propostas():
             s, operador, p.id,
             DadosDecisao('recusar', date.today() - timedelta(days=2), 'Wado, Gesiel e Victor',
                          motivo_recusa='Propriedade não localizada no CAR informado.'),
+        )  # fmt: skip
+
+
+def montar_comunicados():
+    """Avisos do Clube no Início dos membros e um pedido de inclusão de pessoa esperando o backoffice."""
+    with sessao() as s:
+        operador = s.scalar(select(Usuario).where(Usuario.email == 'claudia@backoffice.demo'))
+        comunicados.publicar(
+            s, operador, 'Recesso de fim de ano',
+            'Entre 24/12 e 01/01 o backoffice atende só pendências urgentes. Envelopes enviados nesse período seguem '
+            'valendo; a janela de assinatura não muda.',
+        )  # fmt: skip
+        comunicados.publicar(
+            s, operador, 'Assinatura agora com código e e-CPF',
+            'Para assinar um contrato, confirme um código enviado por e-mail ou WhatsApp e assine com o seu e-CPF. '
+            'Cadastre o certificado em Minha conta antes do primeiro contrato.',
+            importante=True,
+        )  # fmt: skip
+        fernanda = s.scalar(select(Usuario).where(Usuario.email == 'fernanda@membro.demo'))
+        acessos.pedir_inclusao(
+            s, fernanda,
+            acessos.DadosInclusao(nome='Lúcia Mendes Prado', cpf='853.513.468-93', email='lucia@tostado.demo',
+                                  funcao='Analista comercial', observacao='Vai acompanhar as entregas de 2027.'),
         )  # fmt: skip
 
 

@@ -51,6 +51,15 @@ def formatar_reais(valor: Decimal) -> str:
     return f'{formatar_inteiro(int(inteiro))},{centavos}'
 
 
+def formatar_reais_curto(valor: Decimal) -> str:
+    """Para indicadores, onde o número precisa caber: R$ 1,13 mi; R$ 845 mil; abaixo de mil, o valor inteiro."""
+    if valor >= 1_000_000:
+        return f'R$ {valor / 1_000_000:.2f}'.replace('.', ',') + ' mi'
+    if valor >= 10_000:
+        return f'R$ {formatar_inteiro(int(valor / 1000))} mil'
+    return f'R$ {formatar_reais(valor)}'
+
+
 def email_valido(email: str) -> bool:
     return re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email or '') is not None
 

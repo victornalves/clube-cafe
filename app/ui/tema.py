@@ -69,7 +69,7 @@ MENU: dict[Papel, list[tuple[str, list[Destino]]]] = {
             [
                 Destino('Pendências', '/backoffice/pendencias', 'pending_actions', 'bo_pendencias'),
                 Destino('Propostas', '/backoffice/propostas', 'how_to_reg', 'bo_propostas'),
-                Destino('Pedidos de acesso', '/backoffice/acessos', 'manage_accounts', 'bo_acessos'),
+                Destino('Acessos', '/backoffice/acessos', 'manage_accounts', 'bo_acessos'),
             ],
         ),
         (

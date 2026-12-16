@@ -1,4 +1,4 @@
-# Clube do Café (nome provisório) / CRTC
+# Clube do Café / CRTC
 
 Plataforma de formalização, assinatura e registro de contratos de café, para **membros** de um clube fechado.
 Consultoria: VSTech Consulting · Victor Alves
@@ -50,9 +50,9 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0004 | B3 fora do ar, já assumido | Pendências: 3 tentativas automáticas, responsável |
 | CRTC-2026-0005 | Janela expirada | Helena reabre ou cancela |
 | CRTC-2026-0006 | Rascunho pela metade | José continua de onde parou |
-| CRTC-2026-0007 | Rascunho pronto | Marta gera o envelope e a pré-validação barra: falta matrícula |
-| PROP-2026-0001 | Proposta pronta para o comitê | Relatório para a reunião, registrar a decisão, e o aprovado cria a senha pela caixa de e-mails e já entra: os termos ele aceitou na proposta |
-| PROP-2026-0002 | Proposta aguardando assinatura | O proponente de fora da Câmara assina pelo link, na caixa de e-mails |
+| CRTC-2026-0007 | Rascunho pronto, via Clube | Marta vende mas não emite CPR: gera o envelope e o contrato vale no Clube, sem B3 |
+| PROP-2026-0001 | Proposta pronta para o comitê | Gerar o relatório do comitê (PDF guardado, com as cartas juntas para imprimir; gerar de novo sem mudança pergunta antes), ver as cartas na tela, registrar a decisão, e o aprovado cria a senha pela caixa de e-mails e já entra: os termos ele aceitou na proposta |
+| PROP-2026-0002 | Proposta aguardando assinatura | O proponente de fora do Clube assina pelo link, na caixa de e-mails |
 | PROP-2026-0003 | Proposta de empresa, 3 de 4 assinaturas | Lia já assinou pela Torrefação Serra Azul; falta o Davi, o outro sócio (assinatura conjunta) |
 | PROP-2026-0004 | Proposta em diligência | A candidata responde pelo link e a proposta volta à fila |
 | CRTC-2026-0008 | Rascunho pronto, do comprador | Bruno (Tostado, não assina) gera o envelope; Helena (como produtora) e os dois da Tostado assinam |
@@ -63,8 +63,12 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0013 | Pedido de prorrogação aguardando resposta | Cláudia F., pela Monte Verde, aceita; as duas partes assinam o aditivo e o prazo muda (tela 29) |
 | CRTC-2026-0014 | Distrato em assinatura | A cooperativa já assinou; Rodrigo e Fernanda, da Tostado, assinam e a CPR é baixada (tela 30) |
 | CRTC-2026-0015 | Em ocorrência | A Café Aurora informou café diferente do combinado; o backoffice encerra em *Pendências* (tela 31) |
-| CRTC-2026-0016 | Registrado, um corretor de cada lado | Rogério pelo vendedor, Beatriz pela compradora; R$ 300 mil adiantados, que abatem do saldo |
-| CRTC-2026-0017 | Aguardando assinaturas | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo (o outro da Tostado) e Rogério assinam ao vivo, e o registro segue para a B3 |
+| CRTC-2026-0016 | Registrado, um corretor de cada lado | Rogério pelo vendedor, Beatriz pela compradora |
+| CRTC-2026-0017 | Aguardando assinaturas, via Clube | Marta vendeu à Café Aurora sem CPR; vale assim que todos assinam |
+| CRTC-2026-0018 | Aguardando assinaturas, via Clube | Helena, como produtora, escolheu o Clube mesmo podendo emitir CPR |
+| CRTC-2026-0019 | Aguardando assinaturas, via B3 | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo assina ao vivo: revisar, código por e-mail ou WhatsApp (simulado), e-CPF; depois Rogério, e o registro segue para a B3 |
+
+Além dos registros: dois avisos do Clube no Início dos membros (um marcado como importante) e um pedido de Fernanda, administradora da Tostado, para incluir a Lúcia, esperando o backoffice em *Acessos*. Bruno e Helena estão sem celular cadastrado, para mostrar o código só por e-mail. O botão **Dados de teste** preenche a proposta de adesão e o novo registro.
 
 Armazéns: cinco credenciados, em três regiões. O Armazém Geral Franca está **suspenso**, então a Mogiana não aparece no formulário do registro; reativá-lo em *Cadastros › Armazéns credenciados* traz a região de volta.
 

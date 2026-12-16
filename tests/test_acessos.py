@@ -37,6 +37,11 @@ def test_admin_pede_inclusao_e_o_backoffice_aprova(s):
     )
     with pytest.raises(ErroDeNegocio, match='já foi decidido'):
         acessos.recusar(s, operador, pedido.id, 'x')
+    # A tela lê quem pediu depois de fechar a sessão
+    s.expire_all()
+    meus = acessos.do_membro(s, admin)
+    s.expunge_all()
+    assert meus[0].pedido_por.nome == admin.nome
 
 
 def test_quem_nao_administra_nao_pede(s):

@@ -115,7 +115,8 @@ def pedir_saida(s: Session, usuario: Usuario, vinculo_id: int, observacao: str =
 
 def do_membro(s: Session, usuario: Usuario) -> list[PedidoAcesso]:
     vinculo = _exigir_admin(s, usuario)
-    return list(s.scalars(select(PedidoAcesso).where(PedidoAcesso.membro_id == vinculo.membro_id)
+    return list(s.scalars(select(PedidoAcesso).options(selectinload(PedidoAcesso.pedido_por))
+                          .where(PedidoAcesso.membro_id == vinculo.membro_id)
                           .order_by(PedidoAcesso.criado_em.desc())))  # fmt: skip
 
 
