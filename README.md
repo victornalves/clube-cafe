@@ -64,8 +64,8 @@ Cada pessoa age por um ou mais membros. Numa empresa, todos os que assinam por e
 | CRTC-2026-0014 | Distrato em assinatura | A cooperativa já assinou; Rodrigo e Fernanda, da Tostado, assinam e a CPR é baixada (tela 30) |
 | CRTC-2026-0015 | Em ocorrência | A Café Aurora informou café diferente do combinado; o backoffice encerra em *Pendências* (tela 31) |
 | CRTC-2026-0016 | Registrado, um corretor de cada lado | Rogério pelo vendedor, Beatriz pela compradora |
-| CRTC-2026-0017 | Aguardando assinaturas, via Clube | Marta vendeu à Café Aurora sem CPR; vale assim que todos assinam |
-| CRTC-2026-0018 | Aguardando assinaturas, via Clube | Helena, como produtora, escolheu o Clube mesmo podendo emitir CPR |
+| CRTC-2026-0017 | Registrado no Clube, sem CPR | Marta vendeu à Café Aurora; o contrato vale assim que todos assinam, sem B3 |
+| CRTC-2026-0018 | Registrado no Clube, entrega neste mês | Helena, como produtora, escolheu o Clube mesmo podendo emitir CPR |
 | CRTC-2026-0019 | Aguardando assinaturas, via B3 | Rogério (corretor) criou; José e Fernanda assinaram. Rodrigo assina ao vivo: revisar, código por e-mail ou WhatsApp (simulado), e-CPF; depois Rogério, e o registro segue para a B3 |
 
 Além dos registros: dois avisos do Clube no Início dos membros (um marcado como importante) e um pedido de Fernanda, administradora da Tostado, para incluir a Lúcia, esperando o backoffice em *Acessos*. Bruno e Helena estão sem celular cadastrado, para mostrar o código só por e-mail. O botão **Dados de teste** preenche a proposta de adesão e o novo registro.
