@@ -8,11 +8,11 @@ from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
 from app.db import sessao
-from app.domain.catalogos import KG_POR_SACA, MESES, PRODUTOS, ULTIMO_ANO_ENTREGA
+from app.domain.catalogos import KG_POR_SACA, MESES, ULTIMO_ANO_ENTREGA
 from app.domain.estados import Estado
 from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import Membro, ModalidadeLiquidacao, Papel, PapelNoRegistro, Registro, TipoDocumento, Usuario
-from app.services import armazens, documentos, envelopes, membros, registros
+from app.services import armazens, documentos, envelopes, membros, parametros, registros
 from app.services.erros import NaoEncontrado
 from app.services.registros import DadosObjeto, DadosPartes
 from app.ui.componentes import detalhes_registro, local_membro, notificar_erros, parte
@@ -87,7 +87,7 @@ def editor(usuario: Usuario, registro: Registro | None, etapa: int):
             ui.label(registro.numero).classes('text-grey-8')
     titulo_pagina(
         f'Novo registro — {ETAPAS[etapa - 1].lower()}',
-        'Formalize um contrato de café entre membros da Câmara: partes, objeto e revisão. Depois, todas as partes '
+        'Formalize um contrato de café entre membros do Clube: partes, objeto e revisão. Depois, todas as partes '
         'assinam e o registro segue para a B3.'
         if etapa == 1 and registro is None
         else None,
@@ -153,6 +153,10 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
         }
 
     papeis = {PapelNoRegistro.VENDEDOR: 'Sou o vendedor', PapelNoRegistro.COMPRADOR: 'Sou o comprador'}
+    if not eu.pode_vender:  # habilitação do backoffice (15/12/2026)
+        papeis.pop(PapelNoRegistro.VENDEDOR)
+        if estado['papel'] == PapelNoRegistro.VENDEDOR:
+            estado['papel'] = PapelNoRegistro.COMPRADOR
     if eu.corretor:
         papeis[PapelNoRegistro.CORRETOR] = 'Sou o corretor'
 
@@ -169,12 +173,13 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
 
     with ui.card().classes('w-full'):
         ui.label('Seu papel neste contrato').classes('text-subtitle1 text-weight-medium text-primary')
-        ui.label('As outras partes precisam ser membros da Câmara.').classes('text-body2 text-grey-8')
+        ui.label('As outras partes precisam ser membros do Clube.').classes('text-body2 text-grey-8')
         ui.radio(papeis, value=estado['papel'], on_change=trocar_papel)
 
     def busca(rotulo: str, chave: str, so_corretor: bool = False):
+        so_vendedor = chave == 'vendedor'
         """Mostra o membro escolhido, ou a busca por nome ou CPF/CNPJ. Os resultados só aparecem depois de buscar:
-        o membro nunca vê a lista de todos os membros da Câmara (reunião 5)."""
+        o membro nunca vê a lista de todos os membros do Clube (reunião 5)."""
         escolhido = estado[chave]
         if escolhido is not None:
             with ui.row().classes('w-full items-start justify-between no-wrap'):
@@ -200,11 +205,14 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
                           position='top')  # fmt: skip
                 return
             with sessao() as s:
-                achados = [m for m in membros.buscar(s, texto) if m.id != eu.id and (m.corretor or not so_corretor)]
+                achados = [
+                    m for m in membros.buscar(s, texto)
+                    if m.id != eu.id and (m.corretor or not so_corretor) and (m.pode_vender or not so_vendedor)
+                ]  # fmt: skip
             with resultados:
                 if not achados:
-                    quem = 'corretor' if so_corretor else 'membro'
-                    ui.label(f'Nenhum {quem} apto encontrado. A outra parte precisa ser membro da Câmara, com os '
+                    quem = 'corretor' if so_corretor else ('vendedor habilitado' if so_vendedor else 'membro')
+                    ui.label(f'Nenhum {quem} apto encontrado. A outra parte precisa ser membro do Clube, com os '
                              'termos aceitos.').classes('text-caption text-grey-7')  # fmt: skip
                 for m in achados:
                     with (
@@ -227,16 +235,16 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
         with ui.card().classes('w-full gap-4'):
             ui.label('Vendedor e comprador').classes('text-subtitle1 text-weight-medium text-primary')
             if papel == PapelNoRegistro.VENDEDOR:
-                parte('Você, vendedor (emitente da CPR)', eu)
-                busca('Comprador (credor)', 'comprador')
+                parte('Você, vendedor', eu)
+                busca('Comprador', 'comprador')
             elif papel == PapelNoRegistro.COMPRADOR:
-                busca('Vendedor (emitente da CPR)', 'vendedor')
-                parte('Você, comprador (credor)', eu)
+                busca('Vendedor', 'vendedor')
+                parte('Você, comprador', eu)
             else:
                 ui.label('Você preenche e media; vendedor e comprador assinam, cada um com o próprio certificado.'
                          ).classes('text-body2 text-grey-8')  # fmt: skip
-                busca('Vendedor (emitente da CPR)', 'vendedor')
-                busca('Comprador (credor)', 'comprador')
+                busca('Vendedor', 'vendedor')
+                busca('Comprador', 'comprador')
 
         with ui.card().classes('w-full gap-3'):
             ui.label('Corretores' if sou_corretor else 'Corretores (opcional)').classes(
@@ -314,16 +322,29 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
 
 def etapa_objeto(usuario: Usuario, registro: Registro):
     hoje = date.today()
-    anos = list(range(hoje.year, ULTIMO_ANO_ENTREGA + 1))
+    # Sem CPR não há prazo máximo; a lista só precisa de um fim (o limite da CPR é validado no servidor)
+    anos = list(range(hoje.year, max(ULTIMO_ANO_ENTREGA, hoje.year + 5) + 1))
     with sessao() as s:
         por_regiao = armazens.ativos_por_regiao(s)
+        mostrar_adiantamento = parametros.pagamento_adiantado(s)
+    pode_cpr = registros.pode_ter_cpr(registro)
     # Armazém suspenso ou descredenciado depois de escolhido: some da lista e o membro escolhe outro
     regiao_atual = registro.regiao if registro.regiao in por_regiao else None
     armazem_atual = registro.armazem if registro.armazem in por_regiao.get(regiao_atual, []) else None
 
-    with ui.card().classes('w-full'):
-        ui.label('O café').classes('text-subtitle1 text-weight-medium text-primary')
-        produto = ui.radio(PRODUTOS, value=registro.produto).props('inline')
+    # CPR só quando o vendedor é habilitado pelo backoffice; sem ela, o contrato fica registrado no Clube (15/12/2026)
+    com_cpr = {'value': registro.com_cpr and pode_cpr}
+    if pode_cpr:
+        with ui.card().classes('w-full'):
+            ui.label('Onde registrar').classes('text-subtitle1 text-weight-medium text-primary')
+            escolha = ui.radio(
+                {'clube': 'No Clube, só com o contrato', 'b3': 'Na B3, com CPR emitida pelo vendedor'},
+                value='b3' if com_cpr['value'] else 'clube',
+                on_change=lambda e: com_cpr.update(value=e.value == 'b3'),
+            )
+            ui.label(f'{registro.vendedor.nome} pode emitir CPR. Com CPR, a entrega vai no máximo até dezembro de '
+                     f'{ULTIMO_ANO_ENTREGA} e o registro passa pela B3.').classes('text-caption text-grey-7')  # fmt: skip
+            escolha.props('inline')
 
     with ui.card().classes('w-full'):
         ui.label('Quantidade e preço').classes('text-subtitle1 text-weight-medium text-primary')
@@ -361,7 +382,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
             ano.props('outlined').set_value(registro.entrega_ano)
         with ui.column().classes('w-full gap-0'):
             if registro.armazem and armazem_atual is None:
-                ui.label(f'{registro.armazem} não está mais credenciado na Câmara. Escolha outro armazém.').classes(
+                ui.label(f'{registro.armazem} não está mais credenciado no Clube. Escolha outro armazém.').classes(
                     'text-caption text-negative'
                 )
             ui.label('Só armazéns gerais credenciados: guardam o café e não negociam.').classes(
@@ -376,7 +397,8 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
 
         regiao.on_value_change(trocar_regiao)
 
-    with ui.card().classes('w-full'):
+    with ui.card().classes('w-full') as cartao_adiantamento:
+        cartao_adiantamento.set_visibility(mostrar_adiantamento)
         ui.label('Pagamento adiantado').classes('text-subtitle1 text-weight-medium text-primary')
         ui.label('O comprador já pagou alguma coisa ao vendedor antes deste registro?').classes(
             'text-body2 text-grey-8'
@@ -412,7 +434,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
                 usuario,
                 registro.id,
                 DadosObjeto(
-                    produto=produto.value,
+                    com_cpr=com_cpr['value'],
                     sacas=int(sacas.value) if sacas.value else None,
                     preco_saca=Decimal(str(preco.value)).quantize(Decimal('0.01')) if preco.value else None,
                     regiao=regiao.value,
@@ -460,14 +482,20 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
     detalhes_registro(registro, corrigir=lambda etapa: _ir(registro.id, etapa))
 
     with ui.card().classes('w-full'):
-        ui.label('Contrato e CPR').classes('text-subtitle1 text-weight-medium text-primary')
+        ui.label('Contrato e CPR' if registro.com_cpr else 'Contrato').classes(
+            'text-subtitle1 text-weight-medium text-primary'
+        )
         ui.label(
             'Contrato de compra e venda de café a termo (simulado, sem valor jurídico) e CPR de liquidação física '
-            '(documento-padrão da Câmara, CPR V.1). Confira os dois, já com os dados deste registro, antes de '
+            '(documento-padrão do Clube, CPR V.1). Confira os dois, já com os dados deste registro, antes de '
             'enviar para assinatura.'
+            if registro.com_cpr
+            else 'Contrato de compra e venda de café a termo (simulado, sem valor jurídico), registrado no Clube. '
+            'Confira, já com os dados deste registro, antes de enviar para assinatura.'
         ).classes('text-body2')
         with ui.row().classes('gap-2'):
-            for tipo, nome in ((TipoDocumento.CONTRATO, 'contrato'), (TipoDocumento.CPR, 'CPR')):
+            tipos = ((TipoDocumento.CONTRATO, 'contrato'), (TipoDocumento.CPR, 'CPR'))
+            for tipo, nome in tipos[: 2 if registro.com_cpr else 1]:
                 ui.button(
                     f'Ver prévia do {nome}' if tipo == TipoDocumento.CONTRATO else f'Ver prévia da {nome}',
                     icon='picture_as_pdf',

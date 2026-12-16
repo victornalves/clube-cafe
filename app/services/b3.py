@@ -14,7 +14,7 @@ from app.config import config
 from app.domain import b3, prazos
 from app.domain.b3 import RespostaB3
 from app.domain.estados import Estado, Quem
-from app.domain.models import CprNaB3Simulada, EnvioB3, Papel, Registro, SimuladorB3, Usuario
+from app.domain.models import CprNaB3Simulada, EnvioB3, Papel, Registro, SimuladorB3, Usuario, ViaRegistro
 from app.services import avisos, envelopes, eventos, registros
 from app.services.erros import ErroDeNegocio, exigir_papel
 from app.services.registros import transicionar
@@ -165,7 +165,9 @@ def _processar(s: Session, registro: Registro, *, autor: Usuario | None, tentati
 
 def processar_assinados(s: Session) -> int:
     """Job do sistema: tudo que ficou ASSINADO segue para a B3, com reenvio automático (T-05)."""
-    assinados = s.scalars(select(Registro).where(Registro.estado == Estado.ASSINADO)).all()
+    assinados = s.scalars(
+        select(Registro).where(Registro.estado == Estado.ASSINADO, Registro.via == ViaRegistro.B3)
+    ).all()
     for registro in assinados:
         transicionar(s, registro, 'enviar_b3', Quem.SISTEMA, autor=None, descricao='Enviado para registro na B3')
         _processar(s, registro, autor=None, tentativas=config().tentativas_automaticas_b3, consultar_antes=False)
@@ -179,8 +181,10 @@ def processar_liquidados(s: Session, agora: datetime | None = None) -> int:
     """Job do sistema: pede a baixa das CPRs liquidadas ou distratadas. Fora do ar, tenta de novo a cada minuto."""
     agora = agora or datetime.now(UTC)
     baixados = 0
+    # Só quem tem CPR tem baixa: o registro pelo Clube termina na liquidação (15/12/2026)
     pendentes = select(Registro).where(
-        (Registro.estado == Estado.LIQUIDADO) | ((Registro.estado == Estado.DISTRATADO) & Registro.baixado_em.is_(None))
+        Registro.via == ViaRegistro.B3,
+        (Registro.estado == Estado.LIQUIDADO) | ((Registro.estado == Estado.DISTRATADO) & Registro.baixado_em.is_(None)),
     )
     for registro in s.scalars(pendentes).all():
         ultima = s.scalar(

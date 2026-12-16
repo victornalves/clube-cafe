@@ -8,7 +8,6 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import config
 from app.domain.estados import VISAO_MEMBRO, Estado, Quem
 from app.domain.models import (
     Assinatura,
@@ -21,9 +20,10 @@ from app.domain.models import (
     SituacaoEnvelope,
     TipoPessoa,
     Usuario,
+    ViaRegistro,
 )
 from app.domain.prevalidacao import prevalidar
-from app.services import avisos, documentos, eventos, membros, registros
+from app.services import avisos, documentos, eventos, membros, parametros, registros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 from app.services.registros import transicionar
 
@@ -73,12 +73,12 @@ def partes_inaptas(registro: Registro) -> list[str]:
     erros = []
     for m, _ in _partes(registro):
         if not m.ativo:
-            erros.append(f'{m.nome} está desativado na Câmara.')
+            erros.append(f'{m.nome} está desativado no Clube.')
         elif not m.signatarios():
             erros.append(f'{m.nome} não tem ninguém cadastrado para assinar.')
         elif pendentes := m.termos_pendentes():
             nomes = ', '.join(v.usuario.nome for v in pendentes)
-            erros.append(f'{m.nome}: falta {nomes} aceitar os termos da Câmara.')
+            erros.append(f'{m.nome}: falta {nomes} aceitar os termos do Clube.')
     return erros
 
 
@@ -93,7 +93,7 @@ def _abrir(s: Session, registro: Registro, agora: datetime) -> Envelope:
     envelope = Envelope(
         versao=versao,
         aberto_em=agora,
-        expira_em=agora + timedelta(minutes=config().janela_assinatura_minutos),
+        expira_em=agora + timedelta(minutes=parametros.janela_minutos(s)),
         documentos=documentos.gerar(registro, agora.astimezone().date()),
         assinaturas=signatarios,
     )
@@ -115,10 +115,12 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
         raise ErroDeNegocio(' '.join(pendencias))
 
     transicionar(s, registro, 'gerar_envelope', Quem.AUTOR, autor=usuario, descricao=f'{usuario.nome} pediu o envelope')
-    dominios = set(s.execute(select(DominioB3.tipo, DominioB3.codigo).where(DominioB3.ativo)).all())
-    if erros := registros.modalidade_pendente(registro) or partes_inaptas(registro) + prevalidar(
-        registro, dominios, date.today()
-    ):
+    erros = registros.modalidade_pendente(registro) or partes_inaptas(registro)
+    if not erros and registro.com_cpr:
+        # Pré-validação da B3 só quando há CPR (15/12/2026): o registro pelo Clube não vai à B3
+        dominios = set(s.execute(select(DominioB3.tipo, DominioB3.codigo).where(DominioB3.ativo)).all())
+        erros = prevalidar(registro, dominios, date.today())
+    if erros:
         transicionar(
             s, registro, 'prevalidacao_falhou', Quem.SISTEMA, autor=None,
             descricao='A pré-validação encontrou problemas e o registro voltou para rascunho', dados={'erros': erros},
@@ -128,7 +130,8 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
     envelope = _abrir(s, registro, _agora())
     transicionar(
         s, registro, 'prevalidacao_passou', Quem.SISTEMA, autor=None,
-        descricao=f'Contrato e CPR gerados e enviados para assinatura, janela até {_hora(envelope.expira_em)}',
+        descricao=f'{"Contrato e CPR gerados" if registro.com_cpr else "Contrato gerado"} e enviado para assinatura, '
+        f'janela até {_hora(envelope.expira_em)}',
         dados={'envelope': envelope.versao, 'documentos': {d.tipo.value: d.sha256 for d in envelope.documentos}},
     )  # fmt: skip
     avisos.pedir_assinaturas(s, registro, envelope)
@@ -165,7 +168,19 @@ def assinar(s: Session, usuario: Usuario, registro_id: int) -> Registro:
             descricao='Contrato assinado por todas as partes',
         )  # fmt: skip
         avisos.envelope_assinado(s, registro, envelope)
+        if registro.via == ViaRegistro.CLUBE:
+            registrar_no_clube(s, registro, agora)
     return registro
+
+
+def registrar_no_clube(s: Session, registro: Registro, agora: datetime):
+    """Sem CPR, o registro é do Clube: vale assim que a última parte assina, sem B3 (15/12/2026)."""
+    registro.registrado_em = agora
+    transicionar(
+        s, registro, 'registrar_no_clube', Quem.SISTEMA, autor=None,
+        descricao=f'Contrato registrado no Clube do Café sob o número {registro.numero}',
+    )  # fmt: skip
+    avisos.registrado(s, registro, atual(registro))
 
 
 def _do_autor(s: Session, usuario: Usuario, registro_id: int, estado: Estado) -> Registro:
@@ -249,6 +264,7 @@ TIPOS_LINHA_DO_TEMPO = {
     'cancelar_envelope',
     'cancelar_expirado',
     'confirmar_b3',
+    'registrar_no_clube',
     'cancelar_correcao',
     'informar_entrega',
     'pagamento_adiantado',

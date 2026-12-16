@@ -99,7 +99,7 @@ def minha_conta(usuario: Usuario):
     if eu.tipo_pessoa == TipoPessoa.PJ:
         with ui.card().classes('w-full gap-2'):
             ui.label('Pessoas da empresa').classes('text-subtitle1 text-weight-medium text-primary')
-            ui.label('Todos os que assinam pela empresa assinam cada contrato e os termos da Câmara.').classes(
+            ui.label('Todos os que assinam pela empresa assinam cada contrato e os termos do Clube.').classes(
                 'text-caption text-grey-7'
             )
             for nome, funcao, assina, termos in pessoas:

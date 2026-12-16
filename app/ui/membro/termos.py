@@ -1,4 +1,4 @@
-"""Tela 03b: o membro aprovado assina os termos da Câmara no primeiro acesso (RN-114, RN-134)."""
+"""Tela 03b: o membro aprovado assina os termos do Clube no primeiro acesso (RN-114, RN-134)."""
 
 from nicegui import ui
 
@@ -12,29 +12,29 @@ from app.ui.tema import aviso_simulado, pagina, titulo_pagina
 CLAUSULAS = [
     (
         'Ao aceitar este termo, o membro concorda que toda transação registrada nesta plataforma está sujeita às '
-        'regras da empresa administradora da Câmara do Comércio de Café, conforme definidas neste documento e em '
+        'regras da empresa administradora do Clube do Café, conforme definidas neste documento e em '
         'seus anexos.'
     ),
     (
-        'O membro reconhece que a Câmara opera com Cédulas de Produto Rural físicas, registradas junto à B3 sob a '
+        'O membro reconhece que o Clube opera com Cédulas de Produto Rural físicas, registradas junto à B3 sob a '
         'conta do escritório de advocacia parceiro, na qualidade de Agente de Registro.'
     ),
-    '[Demais cláusulas padrão da Câmara: qualidade aceita, forma de assinatura, foro, tratamento de dados.]',
+    '[Demais cláusulas padrão do Clube: qualidade aceita, forma de assinatura, foro, tratamento de dados.]',
     'Alterações deste termo são comunicadas ao membro por circular, pela plataforma e por e-mail.',
 ]
 
 
-@pagina('/termos', Papel.MEMBRO, 'Termos da Câmara')
+@pagina('/termos', Papel.MEMBRO, 'Termos do Clube')
 def termos(usuario: Usuario):
     with sessao() as s:
         pendentes = [(v.membro.nome, v.funcao, v.membro.tipo_pessoa) for v in adesao.termos_pendentes(s, usuario)]
     titulo_pagina(
-        'Bem-vindo à Câmara',
-        'Antes de criar ou assinar qualquer registro, leia e assine os termos da Câmara. Cada pessoa que assina '
+        'Bem-vindo ao Clube',
+        'Antes de criar ou assinar qualquer registro, leia e assine os termos do Clube. Cada pessoa que assina '
         'por um membro assina os termos uma vez, e eles valem para todas as operações futuras.',
     )
     with ui.card().classes('w-full'):
-        ui.label(f'Termo de Adesão — Câmara do Comércio de Café · versão {VERSAO_TERMOS} (simulada)').classes(
+        ui.label(f'Termo de Adesão — Clube do Café · versão {VERSAO_TERMOS} (simulada)').classes(
             'text-subtitle1 text-weight-medium text-primary'
         )
         aviso_simulado('Texto simulado. O termo definitivo vem do escritório jurídico.')

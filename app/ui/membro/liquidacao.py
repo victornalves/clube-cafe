@@ -26,6 +26,7 @@ POS_REGISTRO = (Estado.REGISTRADO, Estado.ENTREGUE, Estado.PAGO, Estado.LIQUIDAD
 COM_REGISTRO = (*POS_REGISTRO, Estado.DISTRATADO)
 # "Em vigor" é o tempo entre o registro e o mês de entrega: o contrato corre como planejado
 ETAPAS = ['Em vigor', 'Entrega', 'Pagamento', 'Liquidação', 'Baixa na B3']
+ETAPAS_CLUBE = ETAPAS[:-1]  # sem CPR, não há baixa: o contrato termina na liquidação (15/12/2026)
 
 
 @app.get('/comprovantes/{comprovante_id}')
@@ -52,15 +53,16 @@ def _etapa_atual(registro: Registro) -> int:
 
 def _etapas(registro: Registro):
     em_curso = _etapa_atual(registro)
+    etapas = ETAPAS if registro.com_cpr else ETAPAS_CLUBE
     # No celular a régua quebra linha e perde os traços; a partir de 600px, fica numa linha só
     with ui.row().classes('w-full items-center gap-x-1 gap-y-0 q-mb-sm'):
-        for i, rotulo in enumerate(ETAPAS):
+        for i, rotulo in enumerate(etapas):
             feita, atual = i < em_curso, i == em_curso
             cor = 'primary' if feita else ('accent' if atual else 'grey-5')
             ui.icon('check_circle' if feita else ('radio_button_checked' if atual else 'radio_button_unchecked'),
                     color=cor, size='sm')  # fmt: skip
             ui.label(rotulo).classes(f'text-body2 {"text-weight-medium" if atual else ""} text-{cor}')
-            if i < len(ETAPAS) - 1:
+            if i < len(etapas) - 1:
                 ui.element('div').classes('col bg-grey-4 gt-xs').style('height: 1px; min-width: 12px')
 
 
@@ -117,9 +119,10 @@ def painel(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None)
             if distrato:
                 ui.label(f'Desfeito de comum acordo pelo distrato {distrato.numero}, assinado em '
                          f'{distrato.concluido_em.astimezone():%d/%m/%Y}.').classes('text-body2')  # fmt: skip
-            baixa = (f'Baixa da CPR confirmada pela B3 em {registro.baixado_em.astimezone():%d/%m/%Y %H:%M}.'
-                     if registro.baixado_em else 'A Câmara pediu a baixa da CPR na B3.')  # fmt: skip
-            ui.label(baixa).classes('text-body2')
+            if registro.com_cpr:
+                baixa = (f'Baixa da CPR confirmada pela B3 em {registro.baixado_em.astimezone():%d/%m/%Y %H:%M}.'
+                         if registro.baixado_em else 'O Clube pediu a baixa da CPR na B3.')  # fmt: skip
+                ui.label(baixa).classes('text-body2')
         return
     with bloco('Entrega e liquidação'):
         _etapas(registro)
@@ -172,9 +175,8 @@ def _acao(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None):
                 faltam = ', '.join(m.nome for m in liquidacao.faltam_confirmar(registro))
                 ui.label(f'Aguardando {faltam} confirmar a liquidação.').classes(espera)
         elif registro.estado == Estado.LIQUIDADO:
-            ui.label('Contrato cumprido. A Câmara pediu a baixa da CPR na B3; você não precisa fazer nada.').classes(
-                espera
-            )
+            ui.label('Contrato cumprido. O Clube pediu a baixa da CPR na B3; você não precisa fazer nada.'
+                     if registro.com_cpr else 'Contrato cumprido e encerrado.').classes(espera)
         else:
             ui.label('Contrato encerrado.').classes(espera)
 
@@ -274,8 +276,8 @@ def _dialogo_liquidacao(usuario: Usuario, registro: Registro, eu: Membro):
             f'Declaro{pela} que o contrato {registro.numero} foi cumprido: o café foi entregue e o pagamento recebido. '
             'Não tenho nada a reclamar sobre este contrato.'
         )
-        aviso_simulado('Aceite simples, sem certificado digital (variação assumida, pendência 1.70). Com as duas '
-                       'partes, a Câmara pede a baixa da CPR na B3.')  # fmt: skip
+        aviso_simulado('Aceite simples, sem certificado digital (variação assumida, pendência 1.70).'
+                       + (' Com as duas partes, o Clube pede a baixa da CPR na B3.' if registro.com_cpr else ''))
 
         def enviar():
             def gravar():

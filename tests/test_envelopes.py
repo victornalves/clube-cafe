@@ -22,10 +22,36 @@ def test_prevalidacao_barra_e_volta_para_rascunho(s, partes):
 
 
 def test_prevalidacao_barra_produto_fora_do_dominio(s, partes):
-    # A lista de domínios é dado: desativar o conilon na tabela basta para a B3 "recusar" o produto
-    s.execute(update(DominioB3).where(DominioB3.codigo == 'conilon').values(ativo=False))
-    r = rascunho(s, partes, produto='conilon')
+    # A lista de domínios é dado: desativar o arábica na tabela basta para a B3 "recusar" o produto
+    s.execute(update(DominioB3).where(DominioB3.codigo == 'arabica').values(ativo=False))
+    r = rascunho(s, partes)
     assert any('Produto' in e for e in gerar(s, partes, r))
+
+
+def test_sem_cpr_o_envelope_so_tem_o_contrato_e_registra_no_clube(s, partes):
+    from app.domain.models import ViaRegistro
+    from app.services import b3
+
+    # A lista de domínios não importa: sem CPR não há pré-validação da B3
+    s.execute(update(DominioB3).where(DominioB3.codigo == 'arabica').values(ativo=False))
+    r = rascunho(s, partes, com_cpr=False)
+    assert r.via == ViaRegistro.CLUBE
+    assert gerar(s, partes, r) == []
+    envelope = envelopes.atual(r)
+    assert [d.tipo for d in envelope.documentos] == [TipoDocumento.CONTRATO]
+    assert all(a.documentos == [TipoDocumento.CONTRATO] for a in envelope.assinaturas)
+    envelopes.assinar(s, partes['vendedor'].usuario, r.id)
+    envelopes.assinar(s, partes['comprador'].usuario, r.id)
+    assert r.estado == Estado.REGISTRADO and r.registrado_em is not None and r.numero_controle_b3 is None
+    assert b3.processar_assinados(s) == 0
+
+
+def test_cpr_so_com_vendedor_habilitado(s, partes):
+    from app.domain.models import ViaRegistro
+
+    partes['vendedor'].emite_cpr = False
+    r = rascunho(s, partes, com_cpr=True)
+    assert r.via == ViaRegistro.CLUBE  # pedido ignorado: o vendedor não emite CPR
 
 
 def test_envelope_com_contrato_e_cpr_assinaveis(s, partes):

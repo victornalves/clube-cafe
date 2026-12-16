@@ -113,7 +113,7 @@ def informar_entrega(s: Session, usuario: Usuario, registro_id: int, dados: Dado
     hoje = hoje or date.today()
     registro = registros.obter(s, usuario, registro_id)
     if registro.estado != Estado.REGISTRADO:
-        raise ErroDeNegocio('A entrega só pode ser informada num registro já registrado na B3.')
+        raise ErroDeNegocio('A entrega só pode ser informada num contrato já registrado.')
     _como_vendedor(s, usuario, registro, 'informa a entrega')
     if motivo := quando_pode_entregar(registro, hoje):
         raise ErroDeNegocio(f'{motivo} Antes disso, só por liquidação antecipada.')
@@ -235,7 +235,8 @@ def confirmar_liquidacao(s: Session, usuario: Usuario, registro_id: int) -> Regi
         return registro
     transicionar(
         s, registro, 'liquidar', Quem.SISTEMA, autor=None,
-        descricao='Contrato cumprido: as duas partes confirmaram a liquidação. Baixa da CPR pedida à B3',
+        descricao='Contrato cumprido: as duas partes confirmaram a liquidação.'
+        + (' Baixa da CPR pedida à B3' if registro.com_cpr else ''),
     )  # fmt: skip
     avisos.liquidado(s, registro)
     return registro

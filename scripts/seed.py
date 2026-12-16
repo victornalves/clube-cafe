@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 
 from app.db import sessao
-from app.domain.models import Armazem, Membro, Papel, SituacaoArmazem, TipoPessoa, Usuario, Vinculo
+from app.domain.models import Armazem, Membro, Papel, PerfilVinculo, SituacaoArmazem, TipoPessoa, Usuario, Vinculo
 from app.services.auth import gerar_hash
 
 # No servidor público, a senha vem do ambiente; cafe123 é só para a máquina local
@@ -31,7 +31,21 @@ PESSOAS = {
     'paulo': ('Paulo Henrique Tamashiro', '38120657462'),
 }
 
-# Membros: a parte do contrato. Vínculos: (pessoa, função, assina)
+# Certificado e-CPF de quem assina (simulado): emissor, tipo. Bruno não assina, então não tem
+CERTIFICADOS = {
+    'jose': ('AC Certisign RFB G5', 'A3'),
+    'rodrigo': ('AC Serasa RFB v5', 'nuvem'),
+    'fernanda': ('AC Valid RFB v5', 'A1'),
+    'marta': ('AC Certisign RFB G5', 'nuvem'),
+    'rogerio': ('AC Soluti Múltipla v5', 'A3'),
+    'beatriz': ('AC Serasa RFB v5', 'nuvem'),
+    'helena': ('AC Valid RFB v5', 'A3'),
+    'claudia.ferraz': ('AC Certisign RFB G5', 'A1'),
+    'paulo': ('AC Soluti Múltipla v5', 'nuvem'),
+}
+
+# Membros: a parte do contrato. Vínculos: (pessoa, função, assina, administra).
+# Habilitações (decisão de 15/12/2026): só quem produz emite CPR, e só com o imóvel e a matrícula no cadastro
 MEMBROS = [
     dict(
         nome='José Ribamar Andrade',
@@ -41,7 +55,10 @@ MEMBROS = [
         uf='MG',
         propriedade='Fazenda Santa Luzia — Sul de Minas',
         matricula_imovel='14.882 — 1º Ofício de Registro de Imóveis de Varginha/MG',
-        vinculos=[('jose', 'Titular', True)],
+        atuacoes=['produtor'],
+        pode_vender=True,
+        emite_cpr=True,
+        vinculos=[('jose', 'Titular', True, True)],
     ),
     dict(
         nome='Tostado Brasil Comércio de Café Ltda',
@@ -49,11 +66,13 @@ MEMBROS = [
         documento='09455218000105',
         cidade='Santos',
         uf='SP',
-        # Assinatura conjunta: Rodrigo e Fernanda assinam todo contrato; Bruno prepara, mas não assina
+        atuacoes=['comerciante'],
+        # Assinatura conjunta: Rodrigo e Fernanda assinam todo contrato; Bruno prepara, mas não assina.
+        # Só Fernanda administra: assinar e administrar são independentes (15/12/2026)
         vinculos=[
-            ('rodrigo', 'Procurador', True),
-            ('fernanda', 'Sócia-administradora', True),
-            ('bruno', 'Analista de originação', False),
+            ('rodrigo', 'Procurador', True, False),
+            ('fernanda', 'Sócia-administradora', True, True),
+            ('bruno', 'Analista de originação', False, False),
         ],
     ),
     dict(
@@ -63,7 +82,10 @@ MEMBROS = [
         cidade='Patrocínio',
         uf='MG',
         propriedade='Sítio Bela Vista — Cerrado Mineiro',
-        vinculos=[('marta', 'Titular', True)],
+        # Vende, mas sem matrícula no cadastro não emite CPR: os contratos dela ficam registrados no Clube
+        atuacoes=['produtor'],
+        pode_vender=True,
+        vinculos=[('marta', 'Titular', True, True)],
     ),
     dict(
         nome='Rogério Pacheco Vilela',
@@ -71,8 +93,8 @@ MEMBROS = [
         documento='70531928497',
         cidade='Três Pontas',
         uf='MG',
-        corretor=True,
-        vinculos=[('rogerio', 'Titular', True)],
+        atuacoes=['corretor'],
+        vinculos=[('rogerio', 'Titular', True, True)],
     ),
     # Segunda corretora: um corretor de cada lado (reunião 5)
     dict(
@@ -81,8 +103,8 @@ MEMBROS = [
         documento='63058127057',
         cidade='Santos',
         uf='SP',
-        corretor=True,
-        vinculos=[('beatriz', 'Titular', True)],
+        atuacoes=['corretor'],
+        vinculos=[('beatriz', 'Titular', True, True)],
     ),
     dict(
         nome='Cooperativa Agrária do Sul de Minas',
@@ -92,7 +114,10 @@ MEMBROS = [
         uf='MG',
         propriedade='Lavouras dos cooperados',  # até 35 caracteres (B3)
         matricula_imovel='Diversas — 1º Ofício de Varginha/MG',
-        vinculos=[('helena', 'Diretora comercial', True)],
+        atuacoes=['cooperativa', 'comerciante'],
+        pode_vender=True,
+        emite_cpr=True,
+        vinculos=[('helena', 'Diretora comercial', True, True)],
     ),
     dict(
         # Helena também produz: a mesma pessoa, agora como titular de uma PF
@@ -103,7 +128,10 @@ MEMBROS = [
         uf='MG',
         propriedade='Sítio Ribeirão — Sul de Minas',
         matricula_imovel='9.317 — 1º Ofício de Varginha/MG',
-        vinculos=[('helena', 'Titular', True)],
+        atuacoes=['produtor'],
+        pode_vender=True,
+        emite_cpr=True,
+        vinculos=[('helena', 'Titular', True, True)],
     ),
     dict(
         nome='Exportadora Monte Verde Ltda',
@@ -111,7 +139,8 @@ MEMBROS = [
         documento='13772046000170',
         cidade='Santos',
         uf='SP',
-        vinculos=[('claudia.ferraz', 'Sócia-administradora', True)],
+        atuacoes=['comerciante'],
+        vinculos=[('claudia.ferraz', 'Sócia-administradora', True, True)],
     ),
     dict(
         nome='Café Aurora Exportação S.A.',
@@ -119,7 +148,8 @@ MEMBROS = [
         documento='05661328000172',
         cidade='São Paulo',
         uf='SP',
-        vinculos=[('paulo', 'Diretor de originação', True)],
+        atuacoes=['comerciante', 'industrial'],
+        vinculos=[('paulo', 'Diretor de originação', True, True)],
     ),
 ]
 
@@ -172,6 +202,10 @@ def main():
                 pessoa = Usuario(
                     email=f'{apelido}@membro.demo', nome=nome, cpf=cpf, senha_hash=hash_demo, papel=Papel.MEMBRO
                 )
+                if apelido in CERTIFICADOS:
+                    emissor, tipo = CERTIFICADOS[apelido]
+                    pessoa.certificado_emissor, pessoa.certificado_tipo = emissor, tipo
+                    pessoa.certificado_validade = date(agora.year + 1 + len(apelido) % 2, 1 + len(apelido) % 12, 28)
                 s.add(pessoa)
             pessoas[apelido] = pessoa
 
@@ -182,10 +216,11 @@ def main():
             if dados['documento'] in documentos:
                 continue
             membro = Membro(**dados)
-            for apelido, funcao, assina in vinculos:
+            for apelido, funcao, assina, administra in vinculos:
                 membro.vinculos.append(
                     Vinculo(
                         usuario=pessoas[apelido], funcao=funcao, assina=assina,
+                        perfil=PerfilVinculo.ADMINISTRADOR if administra else PerfilVinculo.USUARIO,
                         termos_aceitos_em=agora if assina else None, termos_versao='1' if assina else None,
                     )
                 )  # fmt: skip

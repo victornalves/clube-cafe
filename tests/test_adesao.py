@@ -23,13 +23,11 @@ def dados(**kwargs) -> DadosProposta:
     base = dict(
         nome='Sebastião Ferraz de Almeida',
         documento='529.982.247-25',
-        atuacao=Atuacao.PRODUTOR,
+        atuacoes=['produtor'],
         email='sebastiao@teste.com',
         telefone='(35) 99999-0000',
         cidade='Varginha',
         uf='MG',
-        propriedade='Fazenda Boa Esperança',
-        sacas_safra=4500,
         aceite_termos=True,
         proponentes=[
             DadosProponente('Helena Prado', 'helena@teste.com', '(35) 98888-0000', PDF),
@@ -313,20 +311,22 @@ def test_proposta_exige_aceite_dos_termos(s):
     assert p.termos_aceitos_em is not None
 
 
-def test_volume_e_coordenadas_so_do_produtor(s):
-    from decimal import Decimal
+def test_varias_atuacoes_e_pelo_menos_uma(s):
+    p = adesao.enviar_proposta(s, dados(atuacoes=['comerciante', 'cooperativa']))
+    assert p.atuacoes == ['cooperativa', 'comerciante']  # na ordem do catálogo
+    with pytest.raises(ErroDeNegocio, match='pelo menos uma atuação'):
+        adesao.enviar_proposta(s, dados(documento='338.417.250-74', email='outro@teste.com', atuacoes=[]))
 
-    p = adesao.enviar_proposta(
-        s, dados(atuacao=Atuacao.COMERCIANTE, latitude=Decimal('-21.5'), longitude=Decimal('-45.4'))
-    )
-    assert p.sacas_safra is None and p.latitude is None
-    p = adesao.enviar_proposta(
-        s, dados(documento='338.417.250-74', email='outro@teste.com', latitude=Decimal('-21.5'),
-                 longitude=Decimal('-45.4'))
-    )  # fmt: skip
-    assert p.sacas_safra == 4500 and p.latitude == Decimal('-21.5')
-    with pytest.raises(ErroDeNegocio, match='faixa'):
-        adesao.enviar_proposta(s, dados(latitude=Decimal(-95), longitude=Decimal(0)))
+
+def test_aprovacao_copia_atuacoes_e_habilita_venda_de_quem_produz(s):
+    p = adesao.enviar_proposta(s, dados(atuacoes=['cooperativa']))
+    for sig in p.signatarios:
+        adesao.assinar(s, sig.token)
+    operador = fabricas.usuario(s, papel=Papel.OPERADOR)
+    adesao.registrar_decisao(s, operador, p.id, DadosDecisao('aprovar', date.today(), 'Comitê'))
+    assert p.membro.atuacoes == ['cooperativa']
+    assert p.membro.pode_vender and not p.membro.emite_cpr
+    assert all(v.perfil.value == 'administrador' for v in p.membro.vinculos)
 
 
 def test_candidato_do_exterior_com_cpf_brasileiro(s):

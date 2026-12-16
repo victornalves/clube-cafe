@@ -45,7 +45,7 @@ ui.add_head_html(
     ' .q-header .marca { color: #fff; }'
     ' .simbolo-fundo { background: #fff; border-radius: 50%; padding: 3px; }'
     ' .q-stepper__tab--done .q-stepper__title, .q-stepper__tab--active .q-stepper__title { font-weight: 600; }'
-    # Logotipo: nome em versalete serifado, como na logo da Câmara
+    # Logotipo: nome em versalete serifado, como na logo do Clube
     ' .marca { font-family: "Cormorant Garamond", serif; font-weight: 600; text-transform: uppercase;'
     ' letter-spacing: .1em; line-height: 1.15; color: #2F5A1E; }'
     # No celular o nome do cabeçalho quebra em duas linhas, para o ícone da conta caber ao lado
@@ -100,7 +100,7 @@ def pagina(rota: str, papel: Papel, titulo: str):
     return decorador
 
 
-NOME = 'Câmara do Comércio de Café'
+NOME = 'Clube do Café'
 
 
 def marca():

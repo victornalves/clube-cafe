@@ -9,7 +9,8 @@ from nicegui import app, ui
 from app.db import sessao
 from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta as S
-from app.domain.formatos import formatar_documento, formatar_inteiro, formatar_telefone
+from app.domain.catalogos import ATUACOES
+from app.domain.formatos import formatar_documento, formatar_telefone
 from app.domain.models import Papel, PropostaAdesao, TipoPessoa, Usuario
 from app.services import adesao, emails, eventos
 from app.services.adesao import DadosDecisao
@@ -45,7 +46,7 @@ def selo(situacao: str):
 def _vinculo(sig) -> str:
     if sig.membro_id:
         return f'membro desde {sig.membro.membro_desde:%m/%Y}'
-    return 'de fora da Câmara'
+    return 'de fora do Clube'
 
 
 def _proponentes(p: PropostaAdesao) -> str:
@@ -78,7 +79,7 @@ def _cartao(p: PropostaAdesao):
     ):
         ui.label(p.numero).classes('text-caption text-grey-7')
         ui.label(p.nome).classes('text-body2 text-weight-medium leading-tight')
-        ui.label(f'{p.propriedade or "—"} · {local(p)}').classes('text-caption text-grey-8 leading-tight')
+        ui.label(f'{atuacoes(p)} · {local(p)}').classes('text-caption text-grey-8 leading-tight')
         situacao = S(p.situacao)
         if situacao == S.AGUARDANDO_ASSINATURAS:
             with ui.row().classes('items-center gap-1 q-mt-xs'):
@@ -94,8 +95,6 @@ def _cartao(p: PropostaAdesao):
             ui.label(p.diligencia_pedido or '').classes('text-caption text-secondary ellipsis-2-lines q-mt-xs')
             _linha('hourglass_empty', f'Pedido {_ha(p.atualizado_em)}')
         elif situacao == S.EM_FILA_COMITE:
-            if p.sacas_safra:
-                _linha('inventory_2', f'{formatar_inteiro(p.sacas_safra)} sacas/safra')
             _linha('group', f'Proponentes: {_proponentes(p)}')
             _linha('schedule', f'Entrou na fila {_ha(p.atualizado_em)}')
         elif situacao in (S.APROVADA, S.RECUSADA):
@@ -198,9 +197,8 @@ def relatorio(operador: Usuario):
     for i, p in enumerate(prontas, start=1):
         with bloco(f'{i}. {p.numero} — {p.nome}'):
             with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'):
-                campo('Propriedade', f'{p.propriedade or "—"} · {local(p)}')
-                campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
-                campo('Atuação', p.atuacao.value.capitalize())
+                campo('Local', local(p))
+                campo('Atuação', atuacoes(p))
             if p.tipo_pessoa == TipoPessoa.PJ:
                 assinam = ', '.join(f'{c.nome} ({c.funcao.lower()})' for c in p.candidatos())
                 ui.label(f'Assinam pela empresa: {assinam}').classes('text-body2')
@@ -231,6 +229,10 @@ def baixar_anexo(anexo_id: int):
     )  # fmt: skip
 
 
+def atuacoes(p: PropostaAdesao) -> str:
+    return ', '.join(ATUACOES.get(a, a) for a in p.atuacoes) or '—'
+
+
 def local(p) -> str:
     """Município/UF no Brasil; cidade e país para quem é do exterior."""
     return f'{p.cidade}/{p.uf}' if p.uf else f'{p.cidade}, {p.pais}'
@@ -241,14 +243,10 @@ def dados_candidato(p: PropostaAdesao):
     with bloco('O que o candidato informou'), ui.element('div').classes(grade):
         campo('Nome ou razão social', p.nome)
         campo('CPF ou CNPJ', formatar_documento(p.documento))
-        campo('Atuação', p.atuacao.value.capitalize())
+        campo('Atuação', atuacoes(p))
         campo('E-mail', p.email)
         campo('Telefone', formatar_telefone(p.telefone))
-        campo('Fazenda', p.propriedade)
         campo('Município', local(p))
-        campo('Volume por safra', f'{formatar_inteiro(p.sacas_safra)} sacas' if p.sacas_safra else '')
-        if p.latitude is not None:
-            campo('Coordenadas da propriedade', f'{p.latitude}, {p.longitude}')
         campo('Termos, LGPD e estatuto', f'Aceitos no envio, em {p.termos_aceitos_em.astimezone():%d/%m/%Y %H:%M}'
               if p.termos_aceitos_em else 'Proposta anterior ao aceite no envio')  # fmt: skip
         if p.tipo_pessoa == TipoPessoa.PJ:

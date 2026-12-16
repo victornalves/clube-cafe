@@ -42,7 +42,7 @@ def pessoa(s, **kwargs) -> Usuario:
     return u
 
 
-def membro(s, *, corretor=False, termos=True, ativo=True, pj=False, assinam=1, operam=0) -> Membro:
+def membro(s, *, corretor=False, termos=True, ativo=True, pj=False, assinam=1, operam=0, pode_vender=None) -> Membro:
     """Membro com as pessoas dele. Na PF, o titular. Na PJ, `assinam` pessoas que assinam e `operam` que não.
 
     Atalho dos testes: `m.usuario` é a primeira pessoa que assina, já operando por este membro.
@@ -56,7 +56,9 @@ def membro(s, *, corretor=False, termos=True, ativo=True, pj=False, assinam=1, o
         nome=f'Empresa {n} Ltda' if pj else assinantes[0].nome,
         cidade='Varginha',
         uf='MG',
-        corretor=corretor,
+        atuacoes=['corretor'] if corretor else ['produtor'],
+        # Por padrão quem não é corretor pode vender; emitir CPR, só com imóvel (partes_com_imovel)
+        pode_vender=not corretor if pode_vender is None else pode_vender,
         ativo=ativo,
         vinculos=[
             *(
@@ -88,6 +90,7 @@ def partes_com_imovel(s) -> dict:
     vendedor = membro(s)
     vendedor.propriedade = 'Fazenda Santa Luzia'
     vendedor.matricula_imovel = '14.882'
+    vendedor.emite_cpr = True
     return {
         'vendedor': vendedor,
         'comprador': membro(s),
@@ -112,7 +115,7 @@ def rascunho(s, partes, corretor=False, **objeto):
         ),
     )
     dados = dict(
-        produto='arabica',
+        com_cpr=True,  # vale só se o vendedor emite CPR; senão o registro vai pelo Clube
         sacas=2000,
         preco_saca=Decimal(1395),
         regiao='Sul de Minas',

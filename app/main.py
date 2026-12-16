@@ -54,7 +54,7 @@ app.timer(60, expirar_propostas)
 
 if __name__ in {'__main__', '__mp_main__'}:
     ui.run(
-        title='Câmara do Comércio de Café',
+        title='Clube do Café',
         host=config().host,
         port=config().porta,
         favicon=STATIC / 'favicon.png',

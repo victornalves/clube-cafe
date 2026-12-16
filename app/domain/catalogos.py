@@ -1,9 +1,8 @@
 """Listas fixas do MVP. Armazéns viram cadastro na Fase 4; produtos vêm dos domínios da B3 (pendência 2.4)."""
 
-PRODUTOS = {
-    'arabica': 'Café arábica',
-    'conilon': 'Café conilon',
-}
+# Sempre arábica, e fora da interface (15/12/2026). Fica no registro porque a CPR e a B3 pedem o produto
+PRODUTO_PADRAO = 'arabica'
+PRODUTOS = {'arabica': 'Café arábica'}
 
 # Região → armazéns gerais credenciados (lista fixa até o cadastro de armazéns existir)
 # Armazéns credenciados: cadastro do backoffice (tabela armazem, app/services/armazens.py)
@@ -25,7 +24,7 @@ MESES = [
 
 KG_POR_SACA = 60
 
-# Último ano de entrega aceito no registro: até dezembro de 2029 (reunião 5)
+# Último ano de entrega aceito com CPR: até dezembro de 2029 (reunião 5). Sem CPR, não há limite (15/12/2026)
 ULTIMO_ANO_ENTREGA = 2029
 
 # Modalidade de liquidação (RN-123). Só a física pode ser registrada por enquanto: a compatibilidade das outras com a
@@ -40,3 +39,12 @@ MODALIDADES = {
     'washout': ('Washout', 'O contrato é desfeito pela diferença de mercado, como nas bolsas de café.'),
 }
 MODALIDADES_REGISTRAVEIS = {'fisica'}
+
+# Como o membro atua no mercado (valores de models.Atuacao). Mais de uma: uma cooperativa produz e compra
+ATUACOES = {
+    'produtor': 'Produtor',
+    'cooperativa': 'Cooperativa',
+    'comerciante': 'Comerciante',
+    'industrial': 'Indústria',
+    'corretor': 'Corretor',
+}

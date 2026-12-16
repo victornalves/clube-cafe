@@ -103,7 +103,7 @@ def test_partes_invalidas(s, partes, dados, mensagem):
 
 def test_contraparte_sem_termos_aceitos_nao_pode_ser_escolhida(s, partes):
     sem_termos = fabricas.membro(s, termos=False)
-    with pytest.raises(ErroDeNegocio, match='termos da Câmara aceitos'):
+    with pytest.raises(ErroDeNegocio, match='termos do Clube aceitos'):
         registros.criar_rascunho(s, partes['vendedor'].usuario, DadosPartes(V, partes['vendedor'].id, sem_termos.id))
 
 
@@ -147,17 +147,36 @@ def test_so_o_autor_altera_e_so_em_rascunho(s, partes):
 
 def test_pendencias_do_objeto(s, partes):
     r = criar(s, partes)
-    assert len(registros.pendencias_objeto(r)) == 5
+    assert len(registros.pendencias_objeto(r)) == 4
     registros.salvar_objeto(
         s,
         partes['vendedor'].usuario,
         r.id,
-        DadosObjeto('arabica', 2000, Decimal(1395), 'Sul de Minas', 'Armazéns Gerais Varginha', 12, 2026),
+        DadosObjeto(2000, Decimal(1395), 'Sul de Minas', 'Armazéns Gerais Varginha', 12, 2026),
     )
     assert registros.pendencias_objeto(r, hoje=date(2026, 11, 3)) == []
     assert registros.pendencias_objeto(r, hoje=date(2027, 1, 10)) == ['O mês de entrega já passou.']
     assert r.valor_total == Decimal(2790000)
     assert r.peso_kg == 120_000
+
+
+def test_prazo_maximo_de_entrega_so_com_cpr(s, partes):
+    partes['vendedor'].emite_cpr = True
+    r = criar(s, partes)
+    longe = DadosObjeto(100, Decimal(1395), 'Sul de Minas', 'Armazéns Gerais Varginha', 12, 2035)
+    registros.salvar_objeto(s, partes['vendedor'].usuario, r.id, longe)
+    assert registros.pendencias_objeto(r, hoje=date(2026, 11, 3)) == []  # pelo Clube, sem limite
+    longe.com_cpr = True
+    registros.salvar_objeto(s, partes['vendedor'].usuario, r.id, longe)
+    assert any('no máximo' in e for e in registros.pendencias_objeto(r, hoje=date(2026, 11, 3)))
+
+
+def test_vendedor_precisa_poder_vender(s, partes):
+    partes['comprador'].pode_vender = False
+    with pytest.raises(ErroDeNegocio, match='não está habilitado a vender'):
+        registros.criar_rascunho(
+            s, partes['vendedor'].usuario, DadosPartes(C, partes['comprador'].id, partes['vendedor'].id)
+        )
 
 
 def test_descartar_rascunho(s, partes):

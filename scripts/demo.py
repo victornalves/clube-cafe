@@ -2,8 +2,8 @@
 
     uv run python -m scripts.demo --apagar-tudo
 
-Rodar logo antes de apresentar: o envelope que aguarda assinatura usa a janela configurada
-(CLUBE_JANELA_ASSINATURA_MINUTOS; para uma reunião, 60 é mais confortável que 15).
+Rodar logo antes de apresentar: o envelope que aguarda assinatura usa a janela das Configurações do backoffice
+(para uma reunião, 60 minutos é mais confortável que 15).
 Tudo passa pelos serviços, então a linha do tempo e a auditoria saem como num uso real.
 """
 
@@ -14,10 +14,9 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from weasyprint import HTML
 
-from app.config import config
 from app.db import engine, sessao
-from app.domain.models import Atuacao, Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
-from app.services import adesao, b3, envelopes, liquidacao, ocorrencias, pedidos, registros
+from app.domain.models import Base, Membro, PapelNoRegistro, PropostaAdesao, Registro, Usuario
+from app.services import adesao, b3, envelopes, liquidacao, ocorrencias, parametros, pedidos, registros
 from app.services.adesao import Arquivo, DadosDecisao, DadosProponente, DadosProposta, DadosRepresentante
 from app.services.liquidacao import DadosEntrega, DadosPagamento
 from app.services.pedidos import DadosPedido
@@ -78,9 +77,10 @@ class Cenario:
             registros.salvar_objeto(self.s, usuario, r.id, DadosObjeto(**objeto))
         return r
 
-    def objeto(self, sacas, preco, regiao, armazem, mes, ano=ANO, adiantado=False) -> dict:
+    def objeto(self, sacas, preco, regiao, armazem, mes, ano=ANO, adiantado=False, cpr=True) -> dict:
+        """`cpr`: registrar na B3 com CPR (só vale se o vendedor emite CPR); False registra no Clube."""
         return dict(
-            produto='arabica',
+            com_cpr=cpr,
             sacas=sacas,
             preco_saca=Decimal(preco),
             regiao=regiao,
@@ -169,7 +169,7 @@ def montar():
         # 6. Rascunho pela metade: partes escolhidas, objeto em branco
         c.rascunho('jose', V, 'jose', 'aurora')
 
-        # 7. Rascunho pronto que vai barrar na pré-validação: Marta não tem matrícula no cadastro
+        # 7. Rascunho pronto, pelo Clube: Marta vende, mas não emite CPR. Ela gera o envelope ao vivo, sem B3
         c.rascunho(
             'marta', V, 'marta', 'tostado', **c.objeto(750, '1490', 'Cerrado Mineiro', 'Armazém Geral Patrocínio', 3)
         )
@@ -245,9 +245,18 @@ def montar():
 
         # 16. Um corretor de cada lado: Rogério pelo vendedor, Beatriz pela compradora; os dois assinam o contrato
         r = c.rascunho('rogerio', CO, 'jose', 'monteverde', 'rogerio', 'beatriz',
-                       **c.objeto(800, '1580', *sul, 10, adiantado='300000'))  # fmt: skip
+                       **c.objeto(800, '1580', *sul, 10))  # fmt: skip
         c.envelope(r, 'rogerio', 'jose', 'monteverde', 'rogerio', 'beatriz')
         c.b3('sucesso')
+
+        # 18. Registrado no Clube, sem CPR: Marta vendeu à Café Aurora, e o contrato vale assim que todos assinam
+        cerrado = ('Cerrado Mineiro', 'Armazém Geral Patrocínio')
+        r = c.rascunho('marta', V, 'marta', 'aurora', **c.objeto(420, '1470', *cerrado, **depois))
+        c.envelope(r, 'marta', 'marta', 'aurora')
+
+        # 19. Helena, como produtora, escolheu registrar no Clube mesmo podendo emitir CPR; entrega neste mês
+        r = c.rascunho('helena', V, 'helena', 'monteverde', **c.objeto(180, '1600', *sul, **neste_mes, cpr=False))
+        c.envelope(r, 'helena', 'helena', 'monteverde')
 
         # 17. Aguardando assinaturas, por último, para a janela começar a contar agora.
         #    José e Fernanda já assinaram; Rodrigo (o outro da Tostado) e Rogério (corretor) assinam ao vivo
@@ -261,18 +270,17 @@ def montar():
 
 
 def _carta(autor: str, candidato: str) -> Arquivo:
-    pdf = HTML(string=f'<h2>Carta de recomendação</h2><p>Eu, {autor}, recomendo {candidato} para a Câmara do '
-                      'Comércio de Café. (Documento de demonstração.)</p>').write_pdf()  # fmt: skip
+    pdf = HTML(string=f'<h2>Carta de recomendação</h2><p>Eu, {autor}, recomendo {candidato} para o Clube do '
+                      'Café. (Documento de demonstração.)</p>').write_pdf()  # fmt: skip
     return Arquivo(f'carta-{autor.split()[0].lower()}.pdf', 'application/pdf', pdf)
 
 
-def _proposta(s, nome, cpf, email, propriedade, cidade, sacas, proponentes, corretor=None) -> PropostaAdesao:
+def _proposta(s, nome, cpf, email, cidade, proponentes, corretor=None, atuacoes=('produtor',)) -> PropostaAdesao:
     return adesao.enviar_proposta(
         s,
         DadosProposta(
-            nome=nome, documento=cpf, atuacao=Atuacao.PRODUTOR, email=email, telefone='(35) 99812-4400',
-            cidade=cidade, uf='MG', propriedade=propriedade, sacas_safra=sacas, aceite_termos=True,
-            latitude=Decimal('-21.551200'), longitude=Decimal('-45.430100'),
+            nome=nome, documento=cpf, atuacoes=list(atuacoes), email=email, telefone='(35) 99812-4400',
+            cidade=cidade, uf='MG', aceite_termos=True,
             corretor_nome=corretor[0] if corretor else None, corretor_email=corretor[1] if corretor else None,
             proponentes=[DadosProponente(n, e, '(35) 98877-1100', _carta(n, nome)) for n, e in proponentes],
         ),
@@ -292,19 +300,18 @@ def montar_propostas():
                 adesao.assinar(s, p.signatarios[i].token)
 
         # Pronta para o comitê, com 2 proponentes membros
-        p = _proposta(s, 'Antônio Carlos Meireles', '338.417.250-74', 'antonio@sitio.demo', 'Sítio Três Barras',
-                      'Carmo de Minas', 900, [helena, jose])  # fmt: skip
+        p = _proposta(s, 'Antônio Carlos Meireles', '338.417.250-74', 'antonio@sitio.demo', 'Carmo de Minas',
+                      [helena, jose])  # fmt: skip
         assinar(p, 0, 1, 2)
-        # Aguardando assinaturas: preenchida pelo corretor, falta o proponente de fora da Câmara
-        p = _proposta(s, 'Sebastião Ferraz de Almeida', '217.604.938-13', 'sebastiao@fazenda.demo',
-                      'Fazenda Boa Esperança', 'Varginha', 4500, [helena, raimundo],
-                      corretor=('Rogério Pacheco Vilela', 'rogerio@membro.demo'))  # fmt: skip
+        # Aguardando assinaturas: preenchida pelo corretor, falta o proponente de fora do Clube
+        p = _proposta(s, 'Sebastião Ferraz de Almeida', '217.604.938-13', 'sebastiao@fazenda.demo', 'Varginha',
+                      [helena, raimundo], corretor=('Rogério Pacheco Vilela', 'rogerio@membro.demo'))  # fmt: skip
         assinar(p, 0, 1)
         # Empresa com 2 que assinam por ela: Lia já assinou, falta o Davi (assinatura conjunta)
         p = adesao.enviar_proposta(
             s,
             DadosProposta(
-                nome='Torrefação Serra Azul Ltda', documento='41.736.250/0001-71', atuacao=Atuacao.INDUSTRIAL,
+                nome='Torrefação Serra Azul Ltda', documento='41.736.250/0001-71', atuacoes=['industrial'],
                 email='contato@serraazul.demo', telefone='(35) 3221-4400', cidade='Poços de Caldas', uf='MG',
                 aceite_termos=True,
                 representantes=[
@@ -317,18 +324,18 @@ def montar_propostas():
         )  # fmt: skip
         assinar(p, 0, 2, 3)
         # Em diligência
-        p = _proposta(s, 'Ivonete Carla Resende', '402.918.576-20', 'ivonete@fazenda.demo', 'Fazenda Santa Clara',
-                      'Três Pontas', 2200, [jose, raimundo])  # fmt: skip
+        p = _proposta(s, 'Ivonete Carla Resende', '402.918.576-20', 'ivonete@fazenda.demo', 'Três Pontas',
+                      [jose, raimundo], atuacoes=('produtor', 'comerciante'))  # fmt: skip
         assinar(p, 0, 1, 2)
         adesao.pedir_diligencia(s, operador, p.id, 'Comprovante de propriedade atualizado (matrícula do imóvel).')
         # Não seguiu: o proponente recusou
-        p = _proposta(s, 'Lucas Henrique Tavares', '551.203.784-63', 'lucas@sitio.demo', 'Sítio Recanto',
-                      'Elói Mendes', 600, [helena, raimundo])  # fmt: skip
+        p = _proposta(s, 'Lucas Henrique Tavares', '551.203.784-63', 'lucas@sitio.demo', 'Elói Mendes',
+                      [helena, raimundo])  # fmt: skip
         assinar(p, 0, 1)
         adesao.recusar_assinatura(s, p.signatarios[2].token)
         # Recusada pelo comitê
-        p = _proposta(s, 'Ivanilde Souza Ramalho', '619.084.532-06', 'ivanilde@fazenda.demo', 'Fazenda Lagoa',
-                      'Machado', 1500, [jose, helena])  # fmt: skip
+        p = _proposta(s, 'Ivanilde Souza Ramalho', '619.084.532-06', 'ivanilde@fazenda.demo', 'Machado',
+                      [jose, helena])  # fmt: skip
         assinar(p, 0, 1, 2)
         adesao.registrar_decisao(
             s, operador, p.id,
@@ -357,7 +364,9 @@ def main():
     zerar()
     seed.main()
     montar()
-    print(f'Cenários montados (janela de assinatura: {config().janela_assinatura_minutos} min):')
+    with sessao() as s:
+        janela = parametros.janela_minutos(s)
+    print(f'Cenários montados (janela de assinatura: {janela} min):')
     resumo()
 
 

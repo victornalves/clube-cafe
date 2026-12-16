@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from app.domain.catalogos import MESES, MODALIDADES, PRODUTOS
+from app.domain.catalogos import MESES, MODALIDADES
 from app.domain.estados import NOME_INTERNO, VISAO_MEMBRO, Estado
 from app.domain.formatos import formatar_documento, formatar_inteiro, formatar_reais
 from app.domain.models import Membro, ModalidadeLiquidacao, Registro, TipoPessoa
@@ -57,8 +57,7 @@ def entrega_por_extenso(registro: Registro) -> str:
 def resumo_objeto(registro: Registro) -> str:
     if not registro.sacas:
         return 'Objeto ainda não preenchido'
-    produto = PRODUTOS.get(registro.produto or '', '')
-    return f'{produto} · {formatar_inteiro(registro.sacas)} sacas'
+    return f'{formatar_inteiro(registro.sacas)} sacas'
 
 
 def valor_total(registro: Registro) -> str:
@@ -109,14 +108,14 @@ def parte(titulo: str, m: Membro | None):
 def detalhes_registro(registro: Registro, corrigir: Callable[[int], None] | None = None):
     grade = 'grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'
     with bloco('Partes', corrigir and (lambda: corrigir(1))), ui.element('div').classes(grade):
-        parte('Vendedor (emitente da CPR)', registro.vendedor)
-        parte('Comprador (credor)', registro.comprador)
+        parte('Vendedor (emitente da CPR)' if registro.com_cpr else 'Vendedor', registro.vendedor)
+        parte('Comprador (credor)' if registro.com_cpr else 'Comprador', registro.comprador)
         if not registro.corretores:
             parte('Corretor', None)
         for m, lado in registro.corretores:
             parte(f'Corretor {lado}', m)
     with bloco('Objeto, preço e entrega', corrigir and (lambda: corrigir(2))), ui.element('div').classes(grade):
-        campo('Produto', PRODUTOS.get(registro.produto or '', ''))
+        campo('Registro', 'Na B3, com CPR' if registro.com_cpr else 'No Clube, sem CPR')
         campo(
             'Quantidade',
             f'{formatar_inteiro(registro.sacas)} sacas de 60 kg · {formatar_inteiro(registro.peso_kg)} kg'

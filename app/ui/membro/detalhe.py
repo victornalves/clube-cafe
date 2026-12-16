@@ -143,7 +143,8 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
         with bloco('Envelope para assinatura'):
             _contagem(envelope)
             ui.label(
-                'Contrato e CPR vão juntos num envelope só. Cada parte assina na própria conta, dentro da janela.'
+                ('Contrato e CPR vão juntos num envelope só. ' if registro.com_cpr else '')
+                + 'Cada parte assina na própria conta, dentro da janela.'
             ).classes('text-body2 text-grey-8')
             documentos_envelope(envelope)
             ui.separator()
@@ -188,11 +189,12 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
                 ui.label('Quem criou o registro decide se reabre a janela ou cancela.').classes('text-grey-8')
 
     elif registro.estado in COM_REGISTRO:
-        with bloco('Registrado na B3'):
+        with bloco('Registrado na B3' if registro.com_cpr else 'Registrado no Clube'):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('verified', color='primary', size='md')
                 ui.label(f'Registrado em {hora(registro.registrado_em)}').classes('text-subtitle1')
-            ui.label(f'Número de controle na B3: {registro.numero_controle_b3}').classes('text-body1')
+            if registro.com_cpr:
+                ui.label(f'Número de controle na B3: {registro.numero_controle_b3}').classes('text-body1')
             documentos_envelope(envelope)
             assinaturas_envelope(envelope)
 

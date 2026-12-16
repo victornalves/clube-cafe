@@ -21,6 +21,9 @@ from app.ui.tema import aviso_simulado
 COR_SITUACAO = {'aguardando_resposta': 'accent', 'em_assinatura': 'accent', 'assinado': 'primary',
                 'recusado': 'grey-6', 'cancelado': 'grey-6'}  # fmt: skip
 
+# Fora da tela por ora (decisão de 15/12/2026). O serviço e o diálogo continuam prontos para voltar
+TROCA_DE_COMPRADOR = False
+
 
 def _frase(texto: str) -> str:
     """Primeira letra maiúscula e ponto final; capitalize() deixaria o resto minúsculo (\"r$\")."""
@@ -70,8 +73,9 @@ def outras_acoes(usuario: Usuario, registro: Registro, vinculo: Vinculo):
                           on_click=lambda: _dialogo_antecipacao(usuario, registro)).props('flat dense no-caps color=primary')  # fmt: skip
             ui.button('Pedir ajuste', icon='edit_calendar',
                       on_click=lambda: _dialogo_ajuste(usuario, registro)).props('flat dense no-caps color=primary')  # fmt: skip
-            ui.button('Trocar comprador', icon='swap_horiz',
-                      on_click=lambda: _dialogo_troca(usuario, registro)).props('flat dense no-caps color=primary')  # fmt: skip
+            if TROCA_DE_COMPRADOR:
+                ui.button('Trocar comprador', icon='swap_horiz',
+                          on_click=lambda: _dialogo_troca(usuario, registro)).props('flat dense no-caps color=primary')  # fmt: skip
             ui.button('Propor distrato', icon='cancel_presentation',
                       on_click=lambda: _dialogo_distrato(usuario, registro, eu.id)).props('flat dense no-caps color=primary')  # fmt: skip
         if pode_problema:
@@ -113,7 +117,7 @@ def _bloco_ocorrencia(registro: Registro, o, operador):
         ).classes('text-body2')
         ui.label(f'"{o.descricao}"').classes('text-body2 text-italic')
         ui.label(
-            'O backoffice da Câmara fala com as duas partes em até 2 dias úteis e tenta um acordo. Sem acordo, a '
+            'O backoffice do Clube fala com as duas partes em até 2 dias úteis e tenta um acordo. Sem acordo, a '
             'disputa vai para a arbitragem prevista no contrato, fora da plataforma. Até lá, o contrato fica parado.'
         ).classes('text-caption text-grey-8')
         if operador:
@@ -335,7 +339,7 @@ def _dialogo_problema(usuario: Usuario, registro: Registro, meu_id: int):
     anexos: list[Arquivo] = []
     with ui.dialog() as dialogo, ui.card().classes('w-full max-w-xl gap-3'):
         ui.label('Informar problema').classes('text-h6')
-        ui.label('Avise a Câmara quando a outra parte não cumprir o contrato. Abre uma ocorrência para o backoffice, e '
+        ui.label('Avise o Clube quando a outra parte não cumprir o contrato. Abre uma ocorrência para o backoffice, e '
                  'o contrato fica parado até ela ser encerrada.').classes('text-body2 text-grey-8')  # fmt: skip
         tipo = ui.radio(ocorrencias.TIPOS[lado]).classes('w-full')
         descricao = ui.textarea('Descreva o que aconteceu, com datas').props('outlined autogrow').classes('w-full')

@@ -1,4 +1,4 @@
-"""E-mails do registro: pedido de assinatura, envelope assinado e registro na B3.
+"""E-mails do registro: pedido de assinatura, envelope assinado e registro (na B3 com CPR, ou no Clube).
 
 Vão para cada pessoa que assina (numa empresa, todas as que assinam por ela) e para quem criou o registro, mesmo
 que só opere. O link leva ao detalhe, que pede login.
@@ -9,7 +9,6 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.domain.catalogos import PRODUTOS
 from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import (
     Assinatura,
@@ -29,6 +28,10 @@ PAPEL = {
     PapelNoRegistro.COMPRADOR: 'comprador (credor da CPR)',
     PapelNoRegistro.CORRETOR: 'corretor (interveniente no contrato)',
 }
+
+
+def papel(p: PapelNoRegistro, com_cpr: bool) -> str:
+    return PAPEL[p] if com_cpr or p == PapelNoRegistro.CORRETOR else p.value
 DOCUMENTO = {TipoDocumento.CONTRATO: 'o contrato', TipoDocumento.CPR: 'a CPR'}
 
 
@@ -37,9 +40,8 @@ def _hora(momento: datetime) -> str:
 
 
 def _objeto(registro: Registro) -> str:
-    produto = PRODUTOS.get(registro.produto or '', 'café')
     valor = f', R$ {formatar_reais(registro.valor_total)}' if registro.valor_total else ''
-    return f'{formatar_inteiro(registro.sacas or 0)} sacas de {produto.lower()}{valor}'
+    return f'{formatar_inteiro(registro.sacas or 0)} sacas de café{valor}'
 
 
 def _contrato(registro: Registro) -> str:
@@ -91,7 +93,7 @@ def pedir_assinaturas(s: Session, registro: Registro, envelope: Envelope, *, rea
         docs = ' e '.join(DOCUMENTO[t] for t in a.documentos)
         corpo = (
             f'{quem} {acao} o registro {registro.numero}: {_contrato(registro)}. '
-            f'Você assina {docs}{_pela(a)} como {PAPEL[a.papel]}. {prazo}'
+            f'Você assina {docs}{_pela(a)} como {papel(a.papel, registro.com_cpr)}. {prazo}'
         )
         _enviar(s, TipoEmail.REGISTRO_ASSINATURA, registro, a.usuario, f'Assine o registro {registro.numero}', corpo,
                 'Abrir e assinar')  # fmt: skip
@@ -107,8 +109,12 @@ def pedir_assinaturas(s: Session, registro: Registro, envelope: Envelope, *, rea
 def envelope_assinado(s: Session, registro: Registro, envelope: Envelope):
     corpo = (
         f'Todas as partes assinaram o registro {registro.numero}: {_contrato(registro)}. '
-        'O registro da CPR na B3 está em processamento; você não precisa fazer nada. '
-        'Avisamos de novo quando a B3 confirmar.'
+        + (
+            'O registro da CPR na B3 está em processamento; você não precisa fazer nada. '
+            'Avisamos de novo quando a B3 confirmar.'
+            if registro.com_cpr
+            else 'O contrato já vale e fica registrado no Clube.'
+        )
     )
     for pessoa in _todos(registro, envelope):
         _enviar(s, TipoEmail.REGISTRO_ASSINADO, registro, pessoa,
@@ -116,13 +122,20 @@ def envelope_assinado(s: Session, registro: Registro, envelope: Envelope):
 
 
 def registrado(s: Session, registro: Registro, envelope: Envelope):
-    corpo = (
-        f'A B3 confirmou o registro {registro.numero} ({_contrato(registro)}) sob o número de controle '
-        f'{registro.numero_controle_b3}. O contrato e a CPR assinados ficam disponíveis no registro.'
-    )
+    if registro.com_cpr:
+        assunto = f'Registro {registro.numero} confirmado na B3'
+        corpo = (
+            f'A B3 confirmou o registro {registro.numero} ({_contrato(registro)}) sob o número de controle '
+            f'{registro.numero_controle_b3}. O contrato e a CPR assinados ficam disponíveis no registro.'
+        )
+    else:
+        assunto = f'Contrato {registro.numero} registrado no Clube'
+        corpo = (
+            f'O contrato {registro.numero} ({_contrato(registro)}) foi assinado por todas as partes e está registrado '
+            'no Clube do Café. O contrato assinado fica disponível no registro.'
+        )
     for pessoa in _todos(registro, envelope):
-        _enviar(s, TipoEmail.REGISTRO_B3, registro, pessoa, f'Registro {registro.numero} confirmado na B3', corpo,
-                'Ver o registro')  # fmt: skip
+        _enviar(s, TipoEmail.REGISTRO_B3, registro, pessoa, assunto, corpo, 'Ver o registro')
 
 
 # Pós-registro (telas 24, 26, 27)
@@ -168,7 +181,7 @@ def pagamento(s: Session, registro: Registro, valor: Decimal, restante: Decimal)
 def falta_confirmar_liquidacao(s: Session, registro: Registro, falta: Membro, ja: Membro):
     corpo = (
         f'{ja.nome} confirmou a liquidação do registro {registro.numero}: o contrato foi cumprido. Falta '
-        f'{falta.nome} confirmar. Depois disso, a Câmara pede a baixa da CPR na B3.'
+        f'{falta.nome} confirmar.' + (' Depois disso, o Clube pede a baixa da CPR na B3.' if registro.com_cpr else '')
     )
     for v in falta.signatarios():
         _enviar(s, TipoEmail.REGISTRO_LIQUIDACAO, registro, v.usuario,
@@ -178,7 +191,11 @@ def falta_confirmar_liquidacao(s: Session, registro: Registro, falta: Membro, ja
 def liquidado(s: Session, registro: Registro):
     corpo = (
         f'Vendedor e comprador confirmaram a liquidação do registro {registro.numero}: {_contrato(registro)}. '
-        'A Câmara pediu a baixa da CPR na B3; avisamos quando ela for confirmada.'
+        + (
+            'O Clube pediu a baixa da CPR na B3; avisamos quando ela for confirmada.'
+            if registro.com_cpr
+            else 'O contrato está encerrado.'
+        )
     )
     _para_todos(s, TipoEmail.REGISTRO_LIQUIDACAO, registro, f'Registro {registro.numero} liquidado', corpo)
 
@@ -236,7 +253,8 @@ def pedido_respondido(s: Session, p):
 def pedido_assinado(s: Session, p):
     rotulo, texto = _pedido(p)
     efeito = (
-        'O contrato está distratado e a Câmara pediu a baixa da CPR na B3.'
+        ('O contrato está distratado e o Clube pediu a baixa da CPR na B3.' if p.registro.com_cpr
+         else 'O contrato está distratado.')
         if p.tipo == 'distrato'
         else 'A mudança já vale no contrato.'
     )
@@ -250,7 +268,7 @@ def ocorrencia_aberta(s: Session, registro: Registro, o):
 
     corpo = (
         f'{o.aberta_por.nome} informou um problema no registro {registro.numero}: {ROTULO[o.tipo].lower()}. '
-        f'"{o.descricao}" O backoffice da Câmara fala com as duas partes em até 2 dias úteis e tenta um acordo; sem '
+        f'"{o.descricao}" O backoffice do Clube fala com as duas partes em até 2 dias úteis e tenta um acordo; sem '
         'acordo, a disputa vai para a arbitragem prevista no contrato. Até lá, o contrato fica parado.'
     )
     _para_todos(s, TipoEmail.REGISTRO_OCORRENCIA, registro, f'Registro {registro.numero}: problema informado', corpo)
@@ -258,7 +276,7 @@ def ocorrencia_aberta(s: Session, registro: Registro, o):
 
 def ocorrencia_encerrada(s: Session, registro: Registro, o):
     corpo = (
-        f'O backoffice da Câmara encerrou a ocorrência do registro {registro.numero}: {o.resolucao} '
+        f'O backoffice do Clube encerrou a ocorrência do registro {registro.numero}: {o.resolucao} '
         'O contrato volta a seguir o caminho normal.'
     )
     _para_todos(s, TipoEmail.REGISTRO_OCORRENCIA, registro, f'Registro {registro.numero}: ocorrência encerrada', corpo)

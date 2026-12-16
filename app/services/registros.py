@@ -8,7 +8,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.domain import estados
-from app.domain.catalogos import MODALIDADES, MODALIDADES_REGISTRAVEIS, PRODUTOS, ULTIMO_ANO_ENTREGA
+from app.domain.catalogos import MODALIDADES, MODALIDADES_REGISTRAVEIS, PRODUTO_PADRAO, ULTIMO_ANO_ENTREGA
 from app.domain.estados import Estado, Quem
 from app.domain.models import (
     AceiteRegistro,
@@ -23,9 +23,10 @@ from app.domain.models import (
     Registro,
     SituacaoArmazem,
     Usuario,
+    ViaRegistro,
     Vinculo,
 )
-from app.services import armazens, eventos, membros
+from app.services import armazens, eventos, membros, parametros
 from app.services.erros import ErroDeNegocio, NaoEncontrado
 
 
@@ -40,7 +41,6 @@ class DadosPartes:
 
 @dataclass
 class DadosObjeto:
-    produto: str | None
     sacas: int | None
     preco_saca: Decimal | None
     regiao: str | None
@@ -50,6 +50,8 @@ class DadosObjeto:
     adiantamento: str = 'nao'  # nao | total | parcial (reunião 5)
     valor_adiantado: Decimal | None = None  # só no parcial; no total, é o valor do contrato
     modalidade: ModalidadeLiquidacao = ModalidadeLiquidacao.FISICA
+    com_cpr: bool = False  # só vale se o vendedor emite CPR (15/12/2026)
+    produto: str = PRODUTO_PADRAO  # sempre arábica, fora da tela (15/12/2026)
 
 
 def _visiveis(s: Session, usuario: Usuario) -> Select:
@@ -161,13 +163,21 @@ def _validar_partes(s: Session, usuario: Usuario, dados: DadosPartes) -> list[st
     for i in ids:
         if i not in selecionaveis:
             erros.append(
-                'Todas as partes precisam ser membros ativos, com os termos da Câmara aceitos por todos '
+                'Todas as partes precisam ser membros ativos, com os termos do Clube aceitos por todos '
                 'os que assinam por elas.'
             )
             break
     if any(i in selecionaveis and not selecionaveis[i].corretor for i in corretores):
         erros.append('O intermediário escolhido não é corretor.')
+    vendedor = selecionaveis.get(dados.vendedor_id)
+    if vendedor is not None and not vendedor.pode_vender:
+        erros.append(f'{vendedor.nome} não está habilitado a vender no Clube.')
     return erros
+
+
+def pode_ter_cpr(registro: Registro) -> bool:
+    """O bloco "Emitir CPR" só aparece quando o vendedor é habilitado pelo backoffice (15/12/2026)."""
+    return bool(registro.vendedor and registro.vendedor.emite_cpr)
 
 
 def criar_rascunho(s: Session, usuario: Usuario, dados: DadosPartes) -> Registro:
@@ -200,6 +210,10 @@ def salvar_partes(s: Session, usuario: Usuario, registro_id: int, dados: DadosPa
     registro.comprador_id = dados.comprador_id
     registro.corretor_vendedor_id = dados.corretor_vendedor_id
     registro.corretor_comprador_id = dados.corretor_comprador_id
+    s.flush()
+    s.expire(registro, ['vendedor'])
+    if not pode_ter_cpr(registro):
+        registro.via = ViaRegistro.CLUBE  # o novo vendedor não emite CPR
     eventos.registrar(
         s, autor=usuario, tipo='partes_alteradas', entidade='registro', entidade_id=registro.id,
         descricao='Partes alteradas',
@@ -210,9 +224,13 @@ def salvar_partes(s: Session, usuario: Usuario, registro_id: int, dados: DadosPa
 def salvar_objeto(s: Session, usuario: Usuario, registro_id: int, dados: DadosObjeto) -> Registro:
     """Grava mesmo incompleto: o rascunho é salvo a cada etapa (conexão fraca no campo)."""
     registro = rascunho_do_autor(s, usuario, registro_id)
+    if not parametros.pagamento_adiantado(s):
+        dados.adiantamento, dados.valor_adiantado = 'nao', None  # escondido por ora (15/12/2026)
     for campo, valor in vars(dados).items():
-        if campo != 'adiantamento':
+        if campo not in ('adiantamento', 'com_cpr'):
             setattr(registro, campo, valor)
+    registro.produto = PRODUTO_PADRAO
+    registro.via = ViaRegistro.B3 if dados.com_cpr and pode_ter_cpr(registro) else ViaRegistro.CLUBE
     registro.pagamento_adiantado = dados.adiantamento in ('total', 'parcial')
     if dados.adiantamento == 'total':
         registro.valor_adiantado = registro.valor_total
@@ -233,8 +251,6 @@ def pendencias_objeto(registro: Registro, hoje: date | None = None) -> list[str]
     """O que falta para o rascunho seguir para a revisão."""
     hoje = hoje or date.today()
     erros = []
-    if registro.produto not in PRODUTOS:
-        erros.append('Escolha o produto.')
     if not registro.sacas or registro.sacas <= 0:
         erros.append('Informe a quantidade de sacas.')
     if not registro.preco_saca or registro.preco_saca <= 0:
@@ -247,7 +263,7 @@ def pendencias_objeto(registro: Registro, hoje: date | None = None) -> list[str]
     elif armazem is None or armazem.regiao != registro.regiao or armazem.nome != registro.armazem:
         erros.append('Escolha o armazém de entrega.')
     elif armazem.situacao != SituacaoArmazem.ATIVO:
-        erros.append(f'O armazém {armazem.nome} está {armazem.situacao.value} na Câmara. Escolha outro.')
+        erros.append(f'O armazém {armazem.nome} está {armazem.situacao.value} no Clube. Escolha outro.')
     if registro.pagamento_adiantado and registro.valor_total:
         if not registro.valor_adiantado or registro.valor_adiantado <= 0:
             erros.append('Informe o valor adiantado.')
@@ -257,8 +273,11 @@ def pendencias_objeto(registro: Registro, hoje: date | None = None) -> list[str]
         erros.append('Informe o mês e o ano de entrega.')
     elif (registro.entrega_ano, registro.entrega_mes) < (hoje.year, hoje.month):
         erros.append('O mês de entrega já passou.')
-    elif registro.entrega_ano > ULTIMO_ANO_ENTREGA:
-        erros.append(f'A entrega vai no máximo até dezembro de {ULTIMO_ANO_ENTREGA}.')
+    elif registro.com_cpr and registro.entrega_ano > ULTIMO_ANO_ENTREGA:
+        # O prazo máximo é limite da CPR na B3; sem CPR, não se aplica (15/12/2026)
+        erros.append(f'Com CPR, a entrega vai no máximo até dezembro de {ULTIMO_ANO_ENTREGA}.')
+    if registro.com_cpr and not pode_ter_cpr(registro):
+        erros.append(f'{registro.vendedor.nome} não está habilitado a emitir CPR. Registre pelo Clube.')
     return erros
 
 

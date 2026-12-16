@@ -45,7 +45,8 @@ def contexto(registro: Registro, emissao: date) -> dict:
     return {
         'registro': {
             'numero': registro.numero,
-            'produto': PRODUTOS[registro.produto],
+            'com_cpr': registro.com_cpr,
+            'produto': PRODUTOS.get(registro.produto, 'Café arábica'),
             'sacas_formatado': formatar_inteiro(registro.sacas),
             'peso_formatado': formatar_inteiro(registro.peso_kg),
             'preco_formatado': formatar_reais(registro.preco_saca),
@@ -77,18 +78,23 @@ def gerar_pdf(tipo: TipoDocumento, registro: Registro, emissao: date, previa: bo
 
 def previa(s: Session, usuario: Usuario, registro_id: int, tipo: TipoDocumento) -> tuple[bytes, str]:
     """Contrato ou CPR do rascunho, com a marca PRÉVIA, para conferir antes de gerar o envelope (reunião 5)."""
-    if tipo not in (TipoDocumento.CONTRATO, TipoDocumento.CPR):
-        raise NaoEncontrado
     registro = registros.rascunho_do_autor(s, usuario, registro_id)
+    if tipo not in tipos_do_envelope(registro):
+        raise NaoEncontrado
     if registros.pendencias_objeto(registro):
         raise NaoEncontrado
     nome = 'Contrato' if tipo == TipoDocumento.CONTRATO else 'CPR'
     return gerar_pdf(tipo, registro, date.today(), previa=True), f'{nome} {registro.numero} (prévia).pdf'
 
 
+def tipos_do_envelope(registro: Registro) -> list[TipoDocumento]:
+    """Com CPR, contrato e CPR; pelo Clube, só o contrato (15/12/2026)."""
+    return [TipoDocumento.CONTRATO, TipoDocumento.CPR] if registro.com_cpr else [TipoDocumento.CONTRATO]
+
+
 def gerar(registro: Registro, emissao: date) -> list[Documento]:
     documentos = []
-    for tipo in (TipoDocumento.CONTRATO, TipoDocumento.CPR):
+    for tipo in tipos_do_envelope(registro):
         pdf = gerar_pdf(tipo, registro, emissao)
         documentos.append(Documento(tipo=tipo, pdf=pdf, sha256=hashlib.sha256(pdf).hexdigest()))
     return documentos

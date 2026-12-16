@@ -195,7 +195,8 @@ def clausulas(p: Pedido, registro: Registro | None = None) -> list[str]:
             itens.append(f'A quantidade passa de {formatar_inteiro(r.sacas)} para {formatar_inteiro(d["sacas"])} sacas de '
                          f'60 kg, ao mesmo preço por saca, e o valor total para R$ {formatar_reais(novo)}.')  # fmt: skip
         itens.append('Ficam mantidas as demais condições do contrato, inclusive o preço por saca.')
-        itens.append(SEM_ADITAMENTO)
+        if r.com_cpr:
+            itens.append(SEM_ADITAMENTO)
         return itens
     if p.tipo == 'troca_partes':
         entra = p.entra
@@ -206,7 +207,7 @@ def clausulas(p: Pedido, registro: Registro | None = None) -> list[str]:
                 'com todos os direitos e obrigações do contrato.'
             ),
             f'{r.comprador.nome} deixa o contrato, sem nada a receber ou a pagar por ele.',
-            SEM_ADITAMENTO,
+            *([SEM_ADITAMENTO] if r.com_cpr else []),
         ]
     quem = QUEM_PAGA[d['quem_paga']]
     calculo = (
@@ -220,8 +221,10 @@ def clausulas(p: Pedido, registro: Registro | None = None) -> list[str]:
         f'As partes desfazem de comum acordo o contrato nº {r.numero}. Nenhuma entrega será feita.',
         calculo,
         (
-            'Assinado este distrato, a Câmara pede a baixa da CPR na B3 e as partes nada mais têm a reclamar sobre o '
+            'Assinado este distrato, o Clube pede a baixa da CPR na B3 e as partes nada mais têm a reclamar sobre o '
             'contrato.'
+            if r.com_cpr
+            else 'Assinado este distrato, as partes nada mais têm a reclamar sobre o contrato.'
         ),
     ]
 
@@ -412,7 +415,7 @@ def _aplicar(s: Session, pedido: Pedido):
         if 'sacas' in d:
             registro.sacas = d['sacas']
         _evento(s, None, registro, 'aditivo_assinado',
-                f'Aditivo {pedido.numero} assinado por todos: {texto}. {SEM_ADITAMENTO}')  # fmt: skip
+                f'Aditivo {pedido.numero} assinado por todos: {texto}.{" " + SEM_ADITAMENTO if registro.com_cpr else ""}')  # fmt: skip
     elif pedido.tipo == 'troca_partes':
         registro.comprador_id = pedido.entra_membro_id
         registro.comprador = pedido.entra
@@ -421,7 +424,8 @@ def _aplicar(s: Session, pedido: Pedido):
                 f'{pedido.sai.nome}. {SEM_ADITAMENTO}')  # fmt: skip
     else:
         transicionar(s, registro, 'distratar', Quem.SISTEMA, autor=None,
-                     descricao=f'Distrato {pedido.numero} assinado por todos: {texto}. Baixa da CPR pedida à B3')  # fmt: skip
+                     descricao=f'Distrato {pedido.numero} assinado por todos: {texto}.'
+                     f'{" Baixa da CPR pedida à B3" if registro.com_cpr else ""}')  # fmt: skip
     pedido.situacao = 'assinado'
     pedido.concluido_em = _agora()
     avisos.pedido_assinado(s, pedido)

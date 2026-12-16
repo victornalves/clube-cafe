@@ -62,6 +62,8 @@ TRANSICOES = [
     _t('concluir_assinaturas', {E.AGUARDANDO_ASSINATURAS}, E.ASSINADO, Quem.SISTEMA, ''),
     _t('enviar_b3', {E.ASSINADO}, E.ENVIANDO_B3, Quem.SISTEMA, ''),
     _t('confirmar_b3', {E.ENVIANDO_B3}, E.REGISTRADO, Quem.SISTEMA, ''),
+    # Sem CPR, o contrato assinado é registrado no próprio Clube, sem B3 (15/12/2026)
+    _t('registrar_no_clube', {E.ASSINADO}, E.REGISTRADO, Quem.SISTEMA, 'Decisão de 15/12/2026'),
     _t('falhar_b3', {E.ENVIANDO_B3}, E.FALHA_B3, Quem.SISTEMA, 'T-05'),
     _t('assumir_correcao', {E.FALHA_B3}, E.EM_CORRECAO, Quem.OPERADOR, ''),
     _t('reenviar', {E.EM_CORRECAO}, E.ENVIANDO_B3, Quem.OPERADOR, 'T-06'),
@@ -111,11 +113,18 @@ NOME_INTERNO = {
     E.REGISTRADO: 'Registrado',
     E.ENTREGUE: 'Entregue',
     E.PAGO: 'Pago',
-    E.LIQUIDADO: 'Liquidado, baixa pendente',
+    E.LIQUIDADO: 'Liquidado',  # pela B3, a baixa ainda está pendente (nome_interno)
     E.BAIXADO: 'Baixado na B3',
     E.DISTRATADO: 'Distratado',
     E.CANCELADO: 'Cancelado',
 }
+
+
+def nome_interno(estado: Estado, com_cpr: bool) -> str:
+    """Como o backoffice vê. Só com CPR existe baixa na B3 depois da liquidação."""
+    if estado == E.LIQUIDADO and com_cpr:
+        return 'Liquidado, baixa pendente'
+    return NOME_INTERNO[estado]
 
 
 class TransicaoInvalida(Exception):

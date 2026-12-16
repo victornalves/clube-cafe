@@ -40,6 +40,13 @@ class Usuario(Base):
     # Link de primeiro acesso (RN-32, RN-33)
     convite_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     convite_expira_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Mostrado no Início do membro ("seu último acesso foi..."); o acesso atual vai para o anterior no login
+    ultimo_acesso_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acesso_anterior_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Certificado e-CPF da pessoa, simulado: a assinatura sempre usa o certificado (reunião 4, decisão de 15/12)
+    certificado_emissor: Mapped[str | None] = mapped_column(String(100))
+    certificado_validade: Mapped[date | None] = mapped_column(Date)
+    certificado_tipo: Mapped[str | None] = mapped_column(String(20))  # A1 | A3 | nuvem
 
     vinculos: Mapped[list['Vinculo']] = relationship(back_populates='usuario', order_by='Vinculo.id')
 
@@ -60,18 +67,37 @@ class Membro(Base):
     cidade: Mapped[str] = mapped_column(String(100))
     uf: Mapped[str] = mapped_column(String(2))  # vazio para quem é do exterior
     pais: Mapped[str] = mapped_column(String(60), default='Brasil', server_default='Brasil')
+    # Imóvel de produção: só a CPR exige, e só de quem emite CPR. O backoffice preenche ao habilitar (15/12/2026)
     propriedade: Mapped[str | None] = mapped_column(String(200))
-    # Coordenadas da propriedade, do produtor (reunião 5)
-    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
-    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     matricula_imovel: Mapped[str | None] = mapped_column(String(200))
-    corretor: Mapped[bool] = mapped_column(default=False)
+    # Como atua no mercado, mais de uma (uma cooperativa produz e compra). Valores de Atuacao
+    atuacoes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Habilitações, ligadas e desligadas só pelo backoffice, com linha na auditoria (15/12/2026)
+    pode_vender: Mapped[bool] = mapped_column(default=False)
+    emite_cpr: Mapped[bool] = mapped_column(default=False)  # só com pode_vender e atuação de produtor ou cooperativa
     ativo: Mapped[bool] = mapped_column(default=True)
     membro_desde: Mapped[date] = mapped_column(Date, server_default=func.current_date())
 
     vinculos: Mapped[list['Vinculo']] = relationship(
         back_populates='membro', order_by='Vinculo.id', cascade='all, delete-orphan'
     )
+
+    @property
+    def corretor(self) -> bool:
+        return 'corretor' in (self.atuacoes or [])
+
+    @corretor.setter
+    def corretor(self, valor: bool):
+        atuacoes = [a for a in (self.atuacoes or []) if a != 'corretor']
+        self.atuacoes = [*atuacoes, 'corretor'] if valor else atuacoes
+
+    @property
+    def produz(self) -> bool:
+        """Pode emitir CPR: só quem produz o café, o produtor ou a cooperativa (Lei 8.929/1994, art. 2º)."""
+        return bool({'produtor', 'cooperativa'} & set(self.atuacoes or []))
+
+    def administradores(self) -> list['Vinculo']:
+        return [v for v in self.vinculos if v.perfil == PerfilVinculo.ADMINISTRADOR and v.usuario.ativo]
 
     def signatarios(self) -> list['Vinculo']:
         """Todos os que assinam pelo membro. Numa empresa, todos assinam cada envelope (assinatura conjunta)."""
@@ -83,6 +109,13 @@ class Membro(Base):
     def apto(self) -> bool:
         """Pode ser parte de registro: ativo, com quem assine, e todos os que assinam aceitaram os termos."""
         return self.ativo and bool(self.signatarios()) and not self.termos_pendentes()
+
+
+class PerfilVinculo(enum.StrEnum):
+    """Independente de assinar. O administrador vê as pessoas da empresa e pede inclusão e saída (15/12/2026)."""
+
+    ADMINISTRADOR = 'administrador'
+    USUARIO = 'usuario'
 
 
 class Vinculo(Base):
@@ -100,7 +133,10 @@ class Vinculo(Base):
     membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
     funcao: Mapped[str] = mapped_column(String(100))  # Titular, Sócio-administrador, Procurador, Analista...
     assina: Mapped[bool] = mapped_column(default=True)
-    # Cada pessoa que assina pelo membro assina os termos da Câmara (RN-114)
+    perfil: Mapped[PerfilVinculo] = mapped_column(
+        Enum(PerfilVinculo, native_enum=False, length=20), default=PerfilVinculo.USUARIO
+    )
+    # Cada pessoa que assina pelo membro assina os termos do Clube (RN-114)
     termos_aceitos_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     termos_versao: Mapped[str | None] = mapped_column(String(20))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -164,6 +200,13 @@ class ModalidadeLiquidacao(enum.StrEnum):
     WASHOUT = 'washout'
 
 
+class ViaRegistro(enum.StrEnum):
+    """Onde o contrato fica registrado (15/12/2026). Só a CPR vai à B3, e só o vendedor habilitado emite CPR."""
+
+    B3 = 'b3'  # contrato e CPR; a CPR é registrada na B3
+    CLUBE = 'clube'  # só o contrato, registrado no Clube
+
+
 class PapelNoRegistro(enum.StrEnum):
     VENDEDOR = 'vendedor'  # emitente da CPR
     COMPRADOR = 'comprador'  # credor
@@ -176,6 +219,7 @@ class Registro(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     numero: Mapped[str | None] = mapped_column(String(20), unique=True)  # CRTC-AAAA-NNNN, definido após o insert
     estado: Mapped[Estado] = mapped_column(Enum(Estado, native_enum=False, length=30), default=Estado.RASCUNHO)
+    via: Mapped[ViaRegistro] = mapped_column(Enum(ViaRegistro, native_enum=False, length=10), default=ViaRegistro.CLUBE)
 
     autor_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
     papel_autor: Mapped[PapelNoRegistro] = mapped_column(Enum(PapelNoRegistro, native_enum=False, length=20))
@@ -205,7 +249,7 @@ class Registro(Base):
     # Primeira vez que o envelope abriu: a partir daí as outras partes enxergam o registro
     enviado_as_partes_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # Registro na B3
+    # Registro: na B3, com o número de controle; no Clube, registrado_em é a última assinatura
     numero_controle_b3: Mapped[str | None] = mapped_column(String(30))
     registrado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Entrega no armazém, informada pelo vendedor (tela 24)
@@ -241,6 +285,10 @@ class Registro(Base):
         return next((p for p in self.pedidos if p.situacao in ('aguardando_resposta', 'em_assinatura')), None)
 
     envelopes: Mapped[list['Envelope']] = relationship(back_populates='registro', order_by='Envelope.versao')
+
+    @property
+    def com_cpr(self) -> bool:
+        return self.via == ViaRegistro.B3
 
     @property
     def peso_kg(self) -> int | None:
@@ -445,7 +493,8 @@ class Assinatura(Base):
     nome_assinante: Mapped[str] = mapped_column(String(200))  # cópia do nome no momento do envelope
     assinado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    envelope: Mapped[Envelope] = relationship(back_populates='assinaturas')
+    # Carregado junto: `documentos` olha o envelope para saber se há CPR, inclusive com a sessão já fechada
+    envelope: Mapped[Envelope] = relationship(back_populates='assinaturas', lazy='joined')
     membro: Mapped[Membro] = relationship()
     usuario: Mapped[Usuario] = relationship()
 
@@ -454,6 +503,9 @@ class Assinatura(Base):
         """Do envelope do registro. No aditivo ou distrato, todos assinam o documento único do pedido."""
         # O corretor é interveniente só no contrato, não na CPR (pendência 1.45)
         if self.papel == PapelNoRegistro.CORRETOR:
+            return [TipoDocumento.CONTRATO]
+        # Registro pelo Clube: o envelope só tem o contrato
+        if self.envelope.registro_id and TipoDocumento.CPR not in {d.tipo for d in self.envelope.documentos}:
             return [TipoDocumento.CONTRATO]
         return [TipoDocumento.CONTRATO, TipoDocumento.CPR]
 
@@ -503,6 +555,19 @@ class SimuladorB3(Base):
     modo: Mapped[str] = mapped_column(String(30), default='sucesso')
 
 
+class Parametros(Base):
+    """Configurações que o backoffice muda pela tela, sem deploy (RN-119 revista em 15/12/2026). Uma linha só."""
+
+    __tablename__ = 'parametros'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    janela_assinatura_minutos: Mapped[int] = mapped_column(default=15)
+    pagamento_adiantado: Mapped[bool] = mapped_column(default=False)  # escondido por ora (15/12/2026)
+    dados_de_teste: Mapped[bool] = mapped_column(default=True)  # botões "preencher com dados de teste"
+    atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_por_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
+
+
 class CprNaB3Simulada(Base):
     """O "lado da B3": o que ela registrou. Permite consultar antes de reenviar."""
 
@@ -544,16 +609,13 @@ class PropostaAdesao(Base):
     tipo_pessoa: Mapped[TipoPessoa] = mapped_column(Enum(TipoPessoa, native_enum=False, length=2))
     documento: Mapped[str] = mapped_column(String(14))  # pode repetir entre propostas (RN-112)
     nome: Mapped[str] = mapped_column(String(200))
-    atuacao: Mapped[Atuacao] = mapped_column(Enum(Atuacao, native_enum=False, length=20))
+    # Mais de uma: valores de Atuacao. Propriedade, safra e coordenadas saíram da proposta (15/12/2026)
+    atuacoes: Mapped[list[str]] = mapped_column(JSON, default=list)
     email: Mapped[str] = mapped_column(String(254))
     telefone: Mapped[str] = mapped_column(String(20))
-    propriedade: Mapped[str | None] = mapped_column(String(200))
     cidade: Mapped[str] = mapped_column(String(100))
     uf: Mapped[str] = mapped_column(String(2))  # vazio para quem é do exterior
     pais: Mapped[str] = mapped_column(String(60), default='Brasil', server_default='Brasil')
-    sacas_safra: Mapped[int | None]  # só do produtor
-    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))  # só do produtor
-    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     # Termos de uso, política de privacidade (LGPD) e estatuto, aceitos por quem enviou (reunião 5)
     termos_aceitos_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -588,7 +650,7 @@ class PropostaAdesao(Base):
 
 class SignatarioProposta(Base):
     """Quem assina a proposta: o candidato (na PJ, cada pessoa que assina pela empresa) e os 2 proponentes.
-    Cada um assina pelo próprio link, membro da Câmara ou não (pendência 1.27)."""
+    Cada um assina pelo próprio link, membro do Clube ou não (pendência 1.27)."""
 
     __tablename__ = 'signatario_proposta'
 

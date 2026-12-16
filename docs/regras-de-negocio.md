@@ -22,6 +22,29 @@ A coluna "Verificação" existe para que uma pessoa consiga dizer, olhando o sis
 
 ---
 
+## 0. Revisão 6 — decisões de 15/12/2026
+
+Revisão com o Victor, a pedido do cliente. Mudam a marca, o cadastro e, principalmente, abrem um caminho de registro **sem CPR**: só o produtor (ou a cooperativa) emite CPR, e exigir CPR em todo negócio deixava de fora boa parte das negociações. As regras abaixo prevalecem sobre as seções seguintes onde houver conflito.
+
+| ID | Regra | Origem | Verificação |
+|---|---|---|---|
+| RN-140 | O nome do produto é **Clube do Café** (provisório). Contrato, CPR e termos usam a razão social da entidade quando ela existir | Cliente, 15/12/2026 | Nenhuma tela ou e-mail mostra "Câmara" |
+| RN-141 | O registro tem uma **via**: **B3** (contrato + CPR, com registro da CPR na B3) ou **Clube** (só o contrato, registrado no próprio Clube). O fluxo de preenchimento e de assinatura é o mesmo | Cliente, 15/12/2026 | Registrar um contrato pelo Clube do início à liquidação, sem nenhuma chamada à B3 |
+| RN-142 | A via B3 só existe quando o **membro vendedor** está habilitado a emitir CPR. Nesse caso, quem cria o registro escolhe a via num bloco próprio; sem habilitação, o bloco não aparece e o registro vai pelo Clube | Cliente, 15/12/2026 | Vendedor sem habilitação: o formulário não oferece CPR, e o servidor ignora um pedido de CPR |
+| RN-143 | O backoffice liga e desliga, por membro, duas habilitações: **pode vender** e **emite CPR**. Cada mudança grava uma linha na auditoria com autor e horário | Cliente, 15/12/2026 | Ligar e desligar e conferir as duas linhas no log |
+| RN-144 | **Emite CPR** exige **pode vender**, atuação de produtor ou cooperativa, e o imóvel de produção com a matrícula no cadastro (a CPR exige os dois) | Proposta, 15/12/2026 | Tentar habilitar um comerciante. Sistema recusa |
+| RN-145 | Só membro com **pode vender** ocupa o papel de vendedor num registro | Cliente, 15/12/2026 | Escolher como vendedor um membro sem habilitação. Sistema recusa |
+| RN-146 | O membro tem uma ou mais **atuações**: produtor, cooperativa, comerciante, indústria, corretor. Na aprovação da proposta, quem produz (produtor ou cooperativa) já nasce podendo vender; emitir CPR o backoffice liga depois, com o imóvel | Cliente, 15/12/2026 | Aprovar proposta de cooperativa e conferir as habilitações |
+| RN-147 | A proposta de adesão não pede propriedade, produtividade nem coordenadas. Esses dados só fazem falta para emitir CPR, e entram no cadastro do membro pelo backoffice (RN-144) | Cliente, 15/12/2026 | Formulário de adesão sem esses campos |
+| RN-148 | O café é sempre arábica. O tipo de café sai da interface; o registro guarda "arábica" porque a CPR e a B3 pedem o produto | Cliente, 15/12/2026 | Nenhuma tela de membro pergunta ou mostra arábica/conilon |
+| RN-149 | O prazo máximo de entrega (dezembro de 2029, e 999 dias entre emissão e entrega) só vale na via B3. Pelo Clube, a entrega só precisa ser num mês futuro | Cliente, 15/12/2026 | Registro pelo Clube com entrega em 2035 passa; com CPR, é recusado |
+| RN-150 | Pagamento adiantado fica escondido por ora, atrás de uma configuração do backoffice. Desligada, o servidor ignora qualquer adiantamento enviado | Cliente, 15/12/2026 | Com a configuração desligada, o campo não aparece e o registro nasce sem adiantamento |
+| RN-151 | A janela de assinatura (RN-119) passa a ser configurada **pela tela de Configurações do backoffice**, de 5 a 240 minutos, com linha na auditoria. Vale para envelopes novos. Valor inicial: 15 minutos | Cliente, 15/12/2026 | Mudar para 30 e abrir um envelope: expira em 30 minutos |
+| RN-152 | A assinatura é igual com e sem CPR: confirmação de identidade por código (e-mail ou WhatsApp; WhatsApp apenas mencionado, ainda sem envio) **e sempre o certificado e-CPF** da pessoa | Cliente, 15/12/2026 | Assinar sem certificado cadastrado não é possível |
+| RN-153 | "Trocar comprador" sai da tela por ora. Antecipação, ajuste, distrato e ocorrência continuam | Cliente, 15/12/2026 | O botão não aparece no registro em vigor |
+| RN-154 | Cada vínculo pessoa–membro tem um **perfil**: administrador ou usuário, independente de assinar. O administrador vê as pessoas da empresa e pede inclusão ou saída; **todo pedido é aprovado pelo backoffice**, e quem entra aceita os termos antes de operar. Na pessoa física, o titular é o administrador | Cliente, 15/12/2026 | Administrador pede inclusão; a pessoa só ganha acesso depois da aprovação e do aceite |
+| RN-155 | A fila de pendências de envio continua só para a via B3. A integração real com a B3 será estudada antes de mexer nela | Cliente, 15/12/2026 | Registro pelo Clube nunca aparece em pendências da B3 |
+
 ## 1. Proposta de adesão (era "Entrada no clube")
 
 **Revisão 5, reunião de 24/09/2026 com o cliente.** O modelo de entrada mudou inteiro: não existe mais "convite" nem "solicitação" simples. Existe **proposta de adesão**, com 2 recomendantes que também assinam, avaliada por um **comitê de admissão** que provavelmente funciona fora do sistema. Ver `planejamento/atas-reunioes-wado.md`. As regras RN-08, RN-18 a RN-23 e RN-25 a RN-29 da rev. 4 foram **retiradas** por esta revisão: o modelo de recusa corrigível/bloqueada e de limite de reenvio não existe mais. Os identificadores não são reciclados; ficam marcados abaixo como retirados.

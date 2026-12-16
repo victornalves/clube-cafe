@@ -23,6 +23,7 @@ def dados(**kwargs) -> DadosMembro:
         nome='Ana Souza',
         cidade='Varginha',
         uf='mg',
+        atuacoes=['produtor'],
         pessoas=[titular()],
     )
     return DadosMembro(**{**base, **kwargs})

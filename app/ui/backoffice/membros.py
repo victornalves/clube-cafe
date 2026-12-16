@@ -3,6 +3,7 @@
 from nicegui import ui
 
 from app.db import sessao
+from app.domain.catalogos import ATUACOES
 from app.domain.formatos import formatar_documento
 from app.domain.models import Membro, Papel, TipoPessoa, Usuario
 from app.services import membros
@@ -43,7 +44,7 @@ def _linha(m: Membro) -> dict:
         'documento': formatar_documento(m.documento),
         'local': f'{m.cidade}/{m.uf}',
         'pessoas': pessoas,
-        'perfil': ('Corretor · ' if m.corretor else '') + ('PJ' if m.tipo_pessoa == TipoPessoa.PJ else 'PF'),
+        'perfil': ', '.join(ATUACOES[a] for a in m.atuacoes) + (' · PJ' if m.tipo_pessoa == TipoPessoa.PJ else ' · PF'),
         'situacao': _situacao(m),
     }
 
@@ -57,7 +58,7 @@ def tela_membros(operador: Usuario):
         titulo_pagina(
             'Membros',
             'O membro é a parte do contrato (PF ou PJ). Numa empresa, todos os que assinam por ela assinam cada '
-            'contrato e os termos da Câmara.',
+            'contrato e os termos do Clube.',
         )
         ui.button(
             'Cadastrar membro', icon='person_add', on_click=lambda: ui.navigate.to('/backoffice/membros/novo')
@@ -128,9 +129,19 @@ def formulario(operador: Usuario, membro_id: int | None):
             nome = ui.input('Nome ou razão social', value=m.nome if m else '')
             cidade = ui.input('Cidade', value=m.cidade if m else '')
             uf = ui.input('UF', value=m.uf if m else '').props('maxlength=2')
-            propriedade = ui.input('Propriedade (produtor)', value=(m.propriedade if m else '') or '')
+            atuacoes = ui.select(ATUACOES, multiple=True, value=list(m.atuacoes) if m else [], label='Atuações'
+                                 ).props('use-chips')  # fmt: skip
+
+    with ui.card().classes('w-full'):
+        ui.label('Habilitações').classes('text-subtitle1 text-weight-medium text-primary')
+        ui.label('Só o backoffice liga e desliga. Cada mudança fica na auditoria.').classes('text-caption text-grey-7')
+        pode_vender = ui.switch('Pode vender (ser o vendedor de um registro)', value=m.pode_vender if m else False)
+        emite_cpr = ui.switch('Emite CPR (registro na B3). Só produtor ou cooperativa que pode vender',
+                              value=m.emite_cpr if m else False)  # fmt: skip
+        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full') as bloco_imovel:
+            propriedade = ui.input('Imóvel de produção (vai na CPR)', value=(m.propriedade if m else '') or '')
             matricula = ui.input('Matrícula do imóvel', value=(m.matricula_imovel if m else '') or '')
-        corretor = ui.checkbox('É corretor ou corretora (pode intermediar registros)', value=m.corretor if m else False)
+        bloco_imovel.bind_visibility_from(emite_cpr, 'value')
 
     with ui.card().classes('w-full') as bloco_titular:
         ui.label('Acesso do titular').classes('text-subtitle1 text-weight-medium text-primary')
@@ -158,7 +169,7 @@ def formulario(operador: Usuario, membro_id: int | None):
             explicacao.text = (
                 'Outras pessoas que operam pelo titular (criam e acompanham registros), sem assinar.'
                 if e_pf()
-                else 'Todos os que assinam pela empresa assinam cada contrato e os termos da Câmara. Quem não assina '
+                else 'Todos os que assinam pela empresa assinam cada contrato e os termos do Clube. Quem não assina '
                 'só opera. A pessoa é a mesma em todas as empresas: o CPF já cadastrado é reaproveitado.'
             )
             if not pessoas:
@@ -208,7 +219,9 @@ def formulario(operador: Usuario, membro_id: int | None):
             uf=uf.value or '',
             propriedade=propriedade.value or None,
             matricula_imovel=matricula.value or None,
-            corretor=corretor.value,
+            atuacoes=list(atuacoes.value or []),
+            pode_vender=pode_vender.value,
+            emite_cpr=emite_cpr.value,
             pessoas=outras,
         )
 

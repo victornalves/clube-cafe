@@ -26,8 +26,8 @@
 {% if previa %}<div style="position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: bold; color: rgba(168, 116, 58, .18); transform: rotate(-30deg); z-index: -1;">PRÉVIA</div>{% endif %}
 
 <div class="aviso">
-  SIMULADO. Este contrato é um modelo provisório do MVP da Câmara do Comércio de Café, sem valor jurídico.
-  O texto definitivo será fornecido pelo escritório jurídico da Câmara.
+  SIMULADO. Este contrato é um modelo provisório do MVP do Clube do Café, sem valor jurídico.
+  O texto definitivo será fornecido pelo escritório jurídico do Clube.
 </div>
 
 <h1>Contrato de compra e venda de café a termo (simulado)</h1>
@@ -40,7 +40,7 @@
   {{ comprador.rotulo_documento }} sob o nº {{ comprador.documento_formatado }}, com sede ou domicílio em
   {{ comprador.cidade }}/{{ comprador.uf }}, doravante <strong>COMPRADOR</strong>{% for corretor in corretores %}; {% if loop.first %}e, {% endif %}como
   interveniente, <strong>{{ corretor.nome }}</strong>, inscrito no {{ corretor.rotulo_documento }} sob o nº
-  {{ corretor.documento_formatado }}, corretor {{ corretor.lado }}{% endfor %}, todos membros da Câmara do Comércio de Café,
+  {{ corretor.documento_formatado }}, corretor {{ corretor.lado }}{% endfor %}, todos membros do Clube do Café,
   celebram o presente contrato.
 </p>
 
@@ -52,13 +52,14 @@
   saca, no valor total de <strong>R$ {{ registro.valor_total_formatado }}</strong>{% if registro.adiantamento_total %},
   já adiantado integralmente pelo COMPRADOR antes deste registro{% elif registro.pagamento_adiantado %}, dos quais
   <strong>R$ {{ registro.valor_adiantado_formatado }}</strong> já foram adiantados pelo COMPRADOR antes deste
-  registro{% endif %}. Este contrato é acompanhado de
-  Cédula de Produto Rural física, emitida pelo VENDEDOR, que integra o mesmo envelope de assinatura.
+  registro{% endif %}.{% if registro.com_cpr %} Este contrato é acompanhado de
+  Cédula de Produto Rural física, emitida pelo VENDEDOR, que integra o mesmo envelope de assinatura.{% endif %}
 </p>
 
 <p>
   As partes declaram que conferiram os termos acima, que os aceitam livremente e que este contrato será registrado
-  na B3 por meio da Câmara do Comércio de Café, conforme os termos de adesão da Câmara. Por estarem de acordo, assinam
+  {% if registro.com_cpr %}na B3, com a CPR, por meio do Clube do Café{% else %}no Clube do Café{% endif %}, conforme os
+  termos de adesão do Clube. Por estarem de acordo, assinam
   eletronicamente.
 </p>
 

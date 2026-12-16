@@ -89,7 +89,19 @@ def test_pagamento_parcial_deixa_saldo(s, partes):
     assert r.estado == Estado.PAGO and len(r.pagamentos) == 2
 
 
+def _com_adiantamento(s):
+    from app.services import parametros
+
+    parametros.obter(s).pagamento_adiantado = True  # escondido por padrão (15/12/2026)
+
+
+def test_adiantamento_escondido_e_ignorado(s, partes):
+    r = registrado(s, partes, adiantamento='total')
+    assert not r.pagamento_adiantado
+
+
 def test_pagamento_adiantado_pula_a_etapa(s, partes):
+    _com_adiantamento(s)
     r = registrado(s, partes, adiantamento='total')
     entregar(s, partes, r)
     assert r.estado == Estado.PAGO
@@ -146,6 +158,7 @@ def test_comprovante_so_para_quem_ve_o_registro(s, partes):
 def test_adiantamento_parcial_abate_do_saldo(s, partes):
     from app.services import liquidacao
 
+    _com_adiantamento(s)
     r = registrado(s, partes, adiantamento='parcial', valor_adiantado=Decimal(1_000_000))
     assert r.pagamento_adiantado and not r.adiantamento_total
     assert liquidacao.saldo(r) == r.valor_total - Decimal(1_000_000)

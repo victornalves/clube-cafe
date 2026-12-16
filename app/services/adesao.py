@@ -6,7 +6,6 @@ Regras em regras-de-negocio.md §1; decisões do MVP em plano-mvp.md, Marco 4.
 import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, undefer
@@ -20,6 +19,7 @@ from app.domain.models import (
     Atuacao,
     Membro,
     Papel,
+    PerfilVinculo,
     PropostaAdesao,
     SignatarioProposta,
     TipoEmail,
@@ -39,7 +39,7 @@ BRASIL = 'Brasil'
 DOCUMENTOS_ACEITE = (
     'Termos de uso',
     'Política de privacidade (LGPD)',
-    'Estatuto da Câmara',
+    'Estatuto do Clube',
     'Regimento dos comitês',
     'Contratos-padrão e padrões de qualidade',
 )
@@ -74,16 +74,12 @@ class DadosRepresentante:
 class DadosProposta:
     nome: str
     documento: str
-    atuacao: Atuacao
+    atuacoes: list[str]
     email: str
     telefone: str
     cidade: str
     uf: str
     proponentes: list[DadosProponente]
-    propriedade: str | None = None
-    sacas_safra: int | None = None  # só do produtor
-    latitude: Decimal | None = None  # só do produtor
-    longitude: Decimal | None = None
     pais: str = BRASIL
     tipo_pessoa: TipoPessoa | None = None  # escolhido na tela; se vier, o documento tem de bater
     aceite_termos: bool = False
@@ -148,14 +144,13 @@ def _validar(dados: DadosProposta) -> list[str]:
     elif dados.tipo_pessoa == TipoPessoa.PF and len(documento) != 11:
         erros.append('Para pessoa física, informe o CPF.')
     if not dados.aceite_termos:
-        erros.append('Aceite os termos de uso, a política de privacidade e o estatuto da Câmara.')
+        erros.append('Aceite os termos de uso, a política de privacidade e o estatuto do Clube.')
     if not (dados.pais or '').strip():
         erros.append('Informe o país.')
-    if dados.atuacao == Atuacao.PRODUTOR:
-        if (dados.latitude is None) != (dados.longitude is None):
-            erros.append('Informe latitude e longitude juntas.')
-        elif dados.latitude is not None and not (-90 <= dados.latitude <= 90 and -180 <= dados.longitude <= 180):
-            erros.append('Coordenadas fora da faixa: latitude de -90 a 90, longitude de -180 a 180.')
+    if not dados.atuacoes:
+        erros.append('Marque pelo menos uma atuação.')
+    elif any(a not in set(Atuacao) for a in dados.atuacoes):
+        erros.append('Atuação desconhecida.')
     emails_vistos = {dados.email.strip().lower()}
     if len(documento) == 14:
         if not dados.representantes:
@@ -264,19 +259,19 @@ def _email_assinatura(s: Session, proposta: PropostaAdesao, sig: SignatarioPropo
         outros = [x.nome for x in proposta.candidatos() if x.id != sig.id]
         junto = f' Assinam junto com você: {", ".join(outros)}.' if outros else ''
         corpo = (
-            f'A proposta de adesão de {proposta.nome} à Câmara do Comércio de Café{quem} está pronta para assinar. '
+            f'A proposta de adesão de {proposta.nome} ao Clube do Café{quem} está pronta para assinar. '
             f'Você assina pela empresa, como {(sig.funcao or "representante").lower()}.{junto} Depois de todas as '
             'assinaturas, ela segue para o comitê de admissão.'
         )
     elif sig.papel == 'candidato':
         quem = f'por {proposta.corretor_nome}, corretor, ' if proposta.corretor_nome else ''
         corpo = (
-            f'Sua proposta de adesão à Câmara do Comércio de Café foi preenchida {quem}e está pronta para você assinar. '
+            f'Sua proposta de adesão ao Clube do Café foi preenchida {quem}e está pronta para você assinar. '
             'Depois de todas as assinaturas (a sua e a dos 2 proponentes), ela segue para o comitê de admissão.'
         )
     else:
         corpo = (
-            f'{proposta.nome} indicou você como proponente na proposta de adesão à Câmara do Comércio de Café, '
+            f'{proposta.nome} indicou você como proponente na proposta de adesão ao Clube do Café, '
             'com a sua carta de recomendação anexada. Confira e assine, ou recuse se não reconhecer a indicação.'
         )
     emails.enviar(
@@ -294,7 +289,6 @@ def enviar_proposta(s: Session, dados: DadosProposta) -> PropostaAdesao:
         raise DocumentoDeMembroAtivo
 
     pj = len(documento) == 14
-    produtor = dados.atuacao == Atuacao.PRODUTOR
     fora = exterior(dados.pais)
     proposta = PropostaAdesao(
         situacao=S.AGUARDANDO_ASSINATURAS.value,
@@ -303,17 +297,12 @@ def enviar_proposta(s: Session, dados: DadosProposta) -> PropostaAdesao:
         tipo_pessoa=TipoPessoa.PJ if pj else TipoPessoa.PF,
         documento=documento,
         nome=dados.nome.strip(),
-        atuacao=dados.atuacao,
+        atuacoes=[a for a in Atuacao if a in dados.atuacoes],
         email=dados.email.strip().lower(),
         telefone=so_digitos(dados.telefone),
-        propriedade=(dados.propriedade or '').strip() or None,
         cidade=dados.cidade.strip(),
         uf='' if fora else dados.uf.strip().upper(),
         pais=BRASIL if not fora else dados.pais.strip(),
-        # Volume e coordenadas só do produtor (reunião 5)
-        sacas_safra=dados.sacas_safra if produtor else None,
-        latitude=dados.latitude if produtor else None,
-        longitude=dados.longitude if produtor else None,
         termos_aceitos_em=_agora(),
         assinaturas_vencem_em=_agora() + timedelta(days=config().validade_links_adesao_dias),
     )
@@ -493,8 +482,8 @@ def conferencias(s: Session, proposta: PropostaAdesao) -> list[tuple[bool, str]]
         (all(sig.assinado_em for sig in proposta.signatarios),
          f'As {len(proposta.signatarios)} assinaturas reunidas' if all(sig.assinado_em for sig in proposta.signatarios)
          else 'Faltam assinaturas'),
-        (not externos, 'Os 2 proponentes são membros da Câmara' if not externos
-         else f'Proponente de fora da Câmara: {", ".join(externos)}. Ponto de atenção para o comitê'),
+        (not externos, 'Os 2 proponentes são membros do Clube' if not externos
+         else f'Proponente de fora do Clube: {", ".join(externos)}. Ponto de atenção para o comitê'),
     ]  # fmt: skip
     if anteriores:
         itens.append(
@@ -592,19 +581,19 @@ def registrar_decisao(s: Session, operador: Usuario, proposta_id: int, dados: Da
                 'Criar minha senha',
             )
         else:
-            acesso, link, rotulo = 'Entre com a conta que você já tem na Câmara.', '/login', 'Entrar'
+            acesso, link, rotulo = 'Entre com a conta que você já tem no Clube.', '/login', 'Entrar'
         emails.enviar(
             s, TipoEmail.ADESAO_APROVADA, para_nome=pessoa.nome, para_email=pessoa.email, proposta_id=proposta.id,
-            assunto=f'{proposta.numero}: bem-vindo à Câmara do Comércio de Café',
+            assunto=f'{proposta.numero}: bem-vindo ao Clube do Café',
             corpo=f'A proposta de {proposta.nome} foi aprovada pelo comitê de admissão. {acesso} '
-            'Os termos da Câmara você já aceitou ao assinar a proposta: é só entrar e registrar contratos.',
+            'Os termos do Clube você já aceitou ao assinar a proposta: é só entrar e registrar contratos.',
             link=link, rotulo_link=rotulo,
         )  # fmt: skip
     return proposta
 
 
 def _pessoa_do_candidato(s: Session, sig: SignatarioProposta) -> Usuario:
-    """RN-32: a pessoa nova nasce sem senha e sem sessão e define a senha pelo link. Quem já é pessoa na Câmara
+    """RN-32: a pessoa nova nasce sem senha e sem sessão e define a senha pelo link. Quem já é pessoa no Clube
     (o mesmo CPF agindo por outro membro) é reaproveitada, e entra com a conta que já tem."""
     usuario = s.scalar(select(Usuario).where(Usuario.cpf == sig.cpf))
     if usuario:
@@ -635,10 +624,10 @@ def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
         cidade=proposta.cidade,
         uf=proposta.uf,
         pais=proposta.pais,
-        propriedade=proposta.propriedade,
-        latitude=proposta.latitude,
-        longitude=proposta.longitude,
-        corretor=proposta.atuacao == Atuacao.CORRETOR,
+        atuacoes=list(proposta.atuacoes),
+        # Vender é o padrão de quem produz; emitir CPR, o backoffice liga depois, com o imóvel (15/12/2026)
+        pode_vender=bool({'produtor', 'cooperativa'} & set(proposta.atuacoes)),
+        emite_cpr=False,
         # Quem assinou a proposta aceitou os termos ali: não assina de novo no primeiro acesso (reunião 5)
         vinculos=[
             Vinculo(
@@ -647,6 +636,8 @@ def _criar_membro(s: Session, proposta: PropostaAdesao) -> Membro:
                 assina=True,
                 termos_aceitos_em=sig.assinado_em,
                 termos_versao=VERSAO_TERMOS,
+                # Quem assinou a proposta pela empresa a administra; quem chega depois, o backoffice decide
+                perfil=PerfilVinculo.ADMINISTRADOR,
             )
             for sig, pessoa in pessoas
         ],
@@ -690,7 +681,7 @@ def criar_senha(s: Session, token: str, senha: str, confirmacao: str) -> Usuario
 
 
 def termos_pendentes(s: Session, usuario: Usuario) -> list[Vinculo]:
-    """Os membros (ativos) pelos quais a pessoa assina e ainda não aceitou os termos da Câmara."""
+    """Os membros (ativos) pelos quais a pessoa assina e ainda não aceitou os termos do Clube."""
     if usuario.papel != Papel.MEMBRO:
         return []
     return list(
@@ -718,7 +709,7 @@ def assinar_termos(s: Session, usuario: Usuario) -> list[Vinculo]:
         pela = f' por {vinculo.membro.nome}' if vinculo.membro.tipo_pessoa == TipoPessoa.PJ else ''
         eventos.registrar(
             s, autor=usuario, tipo='termos_assinados', entidade='membro', entidade_id=vinculo.membro_id,
-            descricao=f'{usuario.nome} assinou os termos da Câmara{pela}, versão {VERSAO_TERMOS} (assinatura simulada)',
+            descricao=f'{usuario.nome} assinou os termos do Clube{pela}, versão {VERSAO_TERMOS} (assinatura simulada)',
         )  # fmt: skip
     return pendentes
 

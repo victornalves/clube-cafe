@@ -6,7 +6,7 @@ from app.services import auth
 from app.ui.tema import CORES, INICIO, entrar_como, marca_destaque, usuario_logado
 
 
-@ui.page('/login', title='Entrar · Câmara do Comércio de Café')
+@ui.page('/login', title='Entrar · Clube do Café')
 def login():
     usuario = usuario_logado()
     if usuario is not None:
@@ -37,7 +37,7 @@ def login():
             ui.button('Entrar', on_click=entrar).props('unelevated no-caps').classes('w-full q-mt-sm')
         with ui.row().classes('items-center gap-1 q-mt-sm'):
             ui.label('Ainda não é membro?').classes('text-caption text-grey-7')
-            ui.link('Propor adesão à Câmara', '/adesao').classes('text-caption text-primary')
+            ui.link('Propor adesão ao Clube', '/adesao').classes('text-caption text-primary')
         if auth.login_demo_ligado():
             personas_demo()
 

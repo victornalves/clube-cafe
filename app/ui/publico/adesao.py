@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from fastapi import Response
+from fastapi.responses import RedirectResponse
 from nicegui import app, events, ui
 
 from app.db import sessao
@@ -39,7 +40,7 @@ TEXTOS_ACEITE = {
     'Termos de uso': [
         'O membro usa a plataforma para formalizar, assinar e registrar contratos de café com outros membros.',
         (
-            'Toda transação registrada está sujeita às regras da Câmara do Comércio de Café e às do Agente de Registro '
+            'Toda transação registrada está sujeita às regras do Clube do Café e às do Agente de Registro '
             'na B3.'
         ),
         'Alterações destes termos são comunicadas por circular, pela plataforma e por e-mail.',
@@ -49,27 +50,27 @@ TEXTOS_ACEITE = {
             'Os dados pessoais informados servem para a análise da proposta, a identificação nos contratos e o registro na '
             'B3, com base na execução de contrato e no cumprimento de obrigação legal (Lei 13.709/2018, art. 7º, II e V).'
         ),
-        'Os membros podem consultar, pelo nome, quem é membro da Câmara, para escolher a outra parte de um contrato.',
+        'Os membros podem consultar, pelo nome, quem é membro do Clube, para escolher a outra parte de um contrato.',
         (
             'O titular pode pedir acesso, correção e informação sobre o compartilhamento dos seus dados pelo canal da '
-            'Câmara.'
+            'Clube.'
         ),
     ],
-    'Estatuto da Câmara': [
-        'A Câmara é um ambiente fechado de negociação entre membros admitidos pelo comitê de admissão.',
+    'Estatuto do Clube': [
+        'O Clube é um ambiente fechado de negociação entre membros admitidos pelo comitê de admissão.',
         (
             'A admissão é discricionária: o comitê pode recusar uma proposta sem apresentar motivo, e o candidato '
             'reconhece que a recusa não gera direito a indenização.'
         ),
-        'Litígios entre membros vão à arbitragem e classificação da Câmara, fora da plataforma.',
+        'Litígios entre membros vão à arbitragem e classificação do Clube, fora da plataforma.',
     ],
     'Regimento dos comitês': [
         'O comitê de admissão se reúne periodicamente e decide sobre as propostas de adesão.',
         'Os comitês de arbitragem e de classificação atuam nos litígios entre membros e na avaliação de amostras.',
     ],
     'Contratos-padrão e padrões de qualidade': [
-        'Os registros usam o contrato de compra e venda a termo e a CPR de liquidação física padrão da Câmara.',
-        'A qualidade do café segue os padrões de classificação publicados pela Câmara.',
+        'Os registros usam o contrato de compra e venda a termo e a CPR de liquidação física padrão do Clube.',
+        'A qualidade do café segue os padrões de classificação publicados pelo Clube.',
     ],
 }
 ACEITOS = '.pdf,.jpg,.jpeg,.png'
@@ -103,7 +104,7 @@ def _secao(titulo: str, subtitulo: str | None = None):
     return cartao
 
 
-@ui.page('/adesao', title='Propor adesão · Câmara do Comércio de Café')
+@ui.page('/adesao', title='Propor adesão · Clube do Café')
 def propor():
     with layout_publico():
         conteudo = ui.column().classes('w-full gap-4')
@@ -120,7 +121,7 @@ def formulario(conteudo):
     representantes = [_representante()]
 
     titulo_pagina(
-        'Propor adesão à Câmara',
+        'Propor adesão ao Clube',
         'Sua proposta é avaliada pelo comitê de admissão, depois que você (ou todos os que assinam pela sua '
         'empresa) e os seus 2 proponentes assinarem.',
     )
@@ -135,13 +136,14 @@ def formulario(conteudo):
             ui.label('Você preenche, mas quem assina é o candidato: ele recebe a proposta no e-mail informado abaixo.')
         bloco_corretor.bind_visibility_from(quem, 'value', backward=lambda v: v == 'corretor')
 
-    with _secao('Candidato', 'Quem está pedindo para entrar na Câmara.'):
+    with _secao('Candidato', 'Quem está pedindo para entrar no Clube.'):
         tipo = ui.radio({'pf': 'Pessoa física', 'pj': 'Empresa'}, value='pf').props('inline')
         empresa = lambda: tipo.value == 'pj'
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             nome = ui.input('Nome completo').props('outlined')
             documento = ui.input('CPF').props('outlined')
-            atuacao = ui.select(ATUACOES, label='Atuação no mercado de café', value=Atuacao.PRODUTOR).props('outlined')
+            atuacao = ui.select(ATUACOES, label='Atuação no mercado de café', value=[Atuacao.PRODUTOR],
+                                multiple=True).props('outlined use-chips')  # fmt: skip
             email = ui.input('E-mail', placeholder='É para ele que vai o pedido de assinatura').props(
                 'outlined type=email'
             )
@@ -165,25 +167,12 @@ def formulario(conteudo):
         pais.on_value_change(lambda e: telefone.props(
             f'label="{"Telefone com DDD" if (e.value or "Brasil") == "Brasil" else "Telefone com código do país"}"'))  # fmt: skip
 
-        with ui.column().classes('w-full gap-2') as bloco_produtor:
-            ui.label('Produção').classes('text-subtitle2 q-mt-sm')
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-                propriedade = ui.input('Nome da fazenda').props('outlined')
-                sacas = ui.number('Produtividade (sacas de 60 kg por safra)', min=0, precision=0).props('outlined')
-                latitude = ui.number('Latitude da propriedade', placeholder='-21.551200', min=-90, max=90,
-                                     precision=6).props('outlined')  # fmt: skip
-                longitude = ui.number('Longitude da propriedade', placeholder='-45.430100', min=-180, max=180,
-                                      precision=6).props('outlined')  # fmt: skip
-            ui.label('Coordenadas em graus decimais, como aparecem no Google Maps ou no CAR.').classes(
-                'text-caption text-grey-7'
-            )
-        bloco_produtor.bind_visibility_from(atuacao, 'value', backward=lambda v: v == Atuacao.PRODUTOR)
 
         with ui.column().classes('w-full gap-2') as bloco_pj:
             ui.label('Pessoas da empresa que assinam por ela').classes('text-subtitle2 q-mt-sm')
             ui.label(
                 'Cada pessoa com o próprio nome e CPF, conforme o contrato social ou a procuração. Todas assinam a '
-                'proposta e, depois de aprovada, todo contrato da empresa na Câmara.'
+                'proposta e, depois de aprovada, todo contrato da empresa no Clube.'
             ).classes('text-caption text-grey-7')
 
             @ui.refreshable
@@ -209,7 +198,7 @@ def formulario(conteudo):
 
     campos_proponentes = []
     with _secao('Proponentes — exatamente 2, os dois obrigatórios',
-                'Duas pessoas que conhecem você e o seu trabalho. Podem ser membros da Câmara ou pessoas de fora, '
+                'Duas pessoas que conhecem você e o seu trabalho. Podem ser membros do Clube ou pessoas de fora, '
                 'reconhecidas no mercado de café. Anexe a carta de recomendação de cada uma.'):  # fmt: skip
         for i in range(2):
             ui.label(f'Proponente {i + 1}').classes('text-subtitle2 q-mt-sm')
@@ -237,7 +226,7 @@ def formulario(conteudo):
 
         _upload('Documentos (pode mais de um)', guardar_documento, multiplo=True)
 
-    with _secao('Termos da Câmara', 'Leia e aceite antes de enviar. Quem assina pelo candidato confirma o aceite '
+    with _secao('Termos do Clube', 'Leia e aceite antes de enviar. Quem assina pelo candidato confirma o aceite '
                 'no próprio link de assinatura.'):  # fmt: skip
         aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
         # Como num aceite de loja de aplicativos: o texto inteiro numa caixa com rolagem, e um aceite só (reunião 5)
@@ -245,23 +234,18 @@ def formulario(conteudo):
             _textos_dos_termos()
         aceite = ui.checkbox(f'Li e aceito os {len(DOCUMENTOS_ACEITE)} documentos acima: '
                              f'{"; ".join(DOCUMENTOS_ACEITE)}.')  # fmt: skip
-        ui.link('Abrir os termos numa página separada', '/termos-da-camara', new_tab=True).classes('text-caption')
+        ui.link('Abrir os termos numa página separada', '/termos-do-clube', new_tab=True).classes('text-caption')
 
     def enviar():
         corretor = quem.value == 'corretor'
-        produtor = atuacao.value == Atuacao.PRODUTOR
         dados = DadosProposta(
             nome=nome.value or '',
             documento=documento.value or '',
-            atuacao=atuacao.value,
+            atuacoes=list(atuacao.value or []),
             email=email.value or '',
             telefone=telefone.value or '',
             cidade=cidade.value or '',
             uf=uf.value or '',
-            propriedade=propriedade.value if produtor else None,
-            sacas_safra=int(sacas.value) if produtor and sacas.value else None,
-            latitude=_ou_none(latitude.value) if produtor else None,
-            longitude=_ou_none(longitude.value) if produtor else None,
             pais=pais.value or '',
             tipo_pessoa=TipoPessoa.PJ if empresa() else TipoPessoa.PF,
             aceite_termos=bool(aceite.value),
@@ -310,10 +294,15 @@ def _textos_dos_termos():
             ui.label(f'{i}. {paragrafo}').classes('text-body2')
 
 
-@ui.page('/termos-da-camara', title='Termos da Câmara · Câmara do Comércio de Café')
-def termos_da_camara():
+@ui.page('/termos-da-camara')
+def termos_endereco_antigo():
+    return RedirectResponse('/termos-do-clube')
+
+
+@ui.page('/termos-do-clube', title='Termos do Clube · Clube do Café')
+def termos_do_clube():
     with layout_publico():
-        titulo_pagina('Termos da Câmara', 'O que o candidato aceita ao propor adesão.')
+        titulo_pagina('Termos do Clube', 'O que o candidato aceita ao propor adesão.')
         aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
         with ui.card().classes('w-full'):
             _textos_dos_termos()
@@ -354,9 +343,9 @@ def enviada(p: dict):
         )
 
 
-@ui.page('/adesao/assinar/{token}', title='Assinar proposta · Câmara do Comércio de Café')
+@ui.page('/adesao/assinar/{token}', title='Assinar proposta · Clube do Café')
 def assinar(token: str):
-    """Tela 02c: candidato ou proponente, membro da Câmara ou não, pelo link do e-mail."""
+    """Tela 02c: candidato ou proponente, membro do Clube ou não, pelo link do e-mail."""
     with layout_publico():
         try:
             with sessao() as s:
@@ -375,7 +364,7 @@ def assinar(token: str):
             f'{sig.nome}, você assina {dominio.como(sig.papel, sig.funcao)}.',
         )
         with _secao('O que você está assinando'):
-            ui.label(f'Candidato: {proposta.nome} · {proposta.propriedade or "—"}, {proposta.cidade}/{proposta.uf}')
+            ui.label(f'Candidato: {proposta.nome} · {proposta.cidade}/{proposta.uf}')
             for x in outros:
                 ui.label(f'{dominio.rotulo_papel(x.papel, x.funcao)}: {x.nome}').classes('text-body2')
             if proposta.corretor_nome:
@@ -405,8 +394,8 @@ def assinar(token: str):
             if sig.papel == 'candidato':
                 # Quem assina pelo candidato aceita os termos aqui; no primeiro acesso, não assina de novo (reunião 5)
                 with ui.row().classes('items-center no-wrap gap-1'):
-                    termos = ui.checkbox(f'Li e aceito os documentos da Câmara: {"; ".join(DOCUMENTOS_ACEITE)}.')
-                    ui.link('ler', '/termos-da-camara', new_tab=True).classes('text-caption')
+                    termos = ui.checkbox(f'Li e aceito os documentos do Clube: {"; ".join(DOCUMENTOS_ACEITE)}.')
+                    ui.link('ler', '/termos-do-clube', new_tab=True).classes('text-caption')
             else:
                 termos = None
             aviso_simulado('Assinatura simulada. Na versão final, este passo abre o aplicativo do seu certificado '
@@ -434,7 +423,7 @@ def assinar(token: str):
                     c.on_value_change(lambda: botao.set_enabled(all(x.value for x in prontos)))
 
 
-@ui.page('/adesao/diligencia/{token}', title='Responder ao comitê · Câmara do Comércio de Café')
+@ui.page('/adesao/diligencia/{token}', title='Responder ao comitê · Clube do Café')
 def diligencia(token: str):
     with layout_publico():
         try:
@@ -474,7 +463,7 @@ def diligencia(token: str):
                 ui.button('Enviar resposta', icon='send', on_click=enviar).props('unelevated no-caps')
 
 
-@ui.page('/acesso/{token}', title='Criar senha · Câmara do Comércio de Café')
+@ui.page('/acesso/{token}', title='Criar senha · Clube do Café')
 def criar_senha(token: str):
     with layout_publico():
         try:
@@ -486,8 +475,8 @@ def criar_senha(token: str):
         except ErroDeNegocio as erro:
             titulo_pagina('Link expirado', str(erro))
             return
-        titulo_pagina('Bem-vindo à Câmara do Comércio de Café', f'{usuario.nome} · {usuario.email}')
-        with _secao('Crie a sua senha', 'Os termos da Câmara você já aceitou ao assinar a proposta. Criada a '
+        titulo_pagina('Bem-vindo ao Clube do Café', f'{usuario.nome} · {usuario.email}')
+        with _secao('Crie a sua senha', 'Os termos do Clube você já aceitou ao assinar a proposta. Criada a '
                     'senha, já pode registrar contratos.'):  # fmt: skip
             senha = ui.input('Senha (pelo menos 8 caracteres)', password=True).props('outlined').classes('w-full')
             confirmacao = ui.input('Repita a senha', password=True).props('outlined').classes('w-full')
@@ -525,7 +514,7 @@ def _arquivo(anexo) -> Response:
     )
 
 
-@ui.page('/emails', title='E-mails simulados · Câmara do Comércio de Café')
+@ui.page('/emails', title='E-mails simulados · Clube do Café')
 def caixa_de_emails():
     with layout_publico():
         try:

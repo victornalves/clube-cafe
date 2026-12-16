@@ -2,7 +2,10 @@
 
 A pessoa (Usuario) existe uma vez só, pelo CPF, e pode agir por vários membros: o titular de uma PF, ou sócio,
 diretor, procurador ou funcionário de uma ou mais empresas. Quem assina pela empresa assina todo envelope dela
-(assinatura conjunta) e os termos da Câmara; quem não assina só opera.
+(assinatura conjunta) e os termos do Clube; quem não assina só opera. O perfil (administrador ou usuário) é outra
+coisa: o administrador vê as pessoas da empresa e pede inclusão e saída ao backoffice.
+
+Habilitações (pode vender, emite CPR) só o backoffice liga e desliga, e cada mudança vai para a auditoria.
 """
 
 import secrets
@@ -15,7 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import config
 from app.domain.formatos import cnpj_valido, cpf_valido, email_valido, so_digitos
-from app.domain.models import Membro, Papel, TipoEmail, TipoPessoa, Usuario, Vinculo
+from app.domain.models import Atuacao, Membro, Papel, PerfilVinculo, TipoEmail, TipoPessoa, Usuario, Vinculo
 from app.services import emails, eventos
 from app.services.erros import ErroDeNegocio, NaoEncontrado, exigir_papel
 
@@ -29,6 +32,7 @@ class DadosPessoa:
     email: str
     funcao: str
     assina: bool = True
+    perfil: PerfilVinculo = PerfilVinculo.USUARIO
 
 
 @dataclass
@@ -40,7 +44,9 @@ class DadosMembro:
     uf: str
     propriedade: str | None = None
     matricula_imovel: str | None = None
-    corretor: bool = False
+    atuacoes: list[str] = field(default_factory=list)
+    pode_vender: bool = False
+    emite_cpr: bool = False
     # Na PF, o titular (CPF igual ao do membro) entra aqui também, e é o único que assina
     pessoas: list[DadosPessoa] = field(default_factory=list)
 
@@ -95,6 +101,23 @@ def _validar(s: Session, dados: DadosMembro, membro_id: int | None = None) -> li
         erros.append('Indique pelo menos uma pessoa que assina pelo membro.')
     if not pj and [so_digitos(p.cpf) for p in signatarios] != [documento]:
         erros.append('Na pessoa física, só o titular assina, com o próprio CPF.')
+    erros += erros_de_habilitacao(dados)
+    return erros
+
+
+def erros_de_habilitacao(dados: DadosMembro) -> list[str]:
+    erros = []
+    if not dados.atuacoes:
+        erros.append('Marque pelo menos uma atuação.')
+    if any(a not in set(Atuacao) for a in dados.atuacoes):
+        erros.append('Atuação desconhecida.')
+    if dados.emite_cpr:
+        if not dados.pode_vender:
+            erros.append('Para emitir CPR, o membro precisa poder vender.')
+        if not {'produtor', 'cooperativa'} & set(dados.atuacoes):
+            erros.append('Só produtor ou cooperativa emite CPR.')
+        if not (dados.propriedade or '').strip() or not (dados.matricula_imovel or '').strip():
+            erros.append('Para emitir CPR, informe o imóvel de produção e a matrícula: a CPR exige os dois.')
     return erros
 
 
@@ -119,7 +142,7 @@ def _pessoa(s: Session, dados: DadosPessoa, membro: Membro) -> Usuario:
         emails.enviar(
             s, TipoEmail.CADASTRO_VINCULO, para_nome=usuario.nome, para_email=usuario.email,
             assunto=f'Você agora age por {membro.nome}',
-            corpo=f'O backoffice da Câmara vinculou você a {membro.nome}, como {dados.funcao.strip().lower()}. '
+            corpo=f'O backoffice do Clube vinculou você a {membro.nome}, como {dados.funcao.strip().lower()}. '
             'Entre com a sua conta de sempre e escolha, no seu nome no topo da tela, por quem está operando.',
             link='/login', rotulo_link='Entrar',
         )  # fmt: skip
@@ -137,8 +160,8 @@ def _pessoa(s: Session, dados: DadosPessoa, membro: Membro) -> Usuario:
     s.flush()
     emails.enviar(
         s, TipoEmail.CADASTRO_CONVITE, para_nome=usuario.nome, para_email=usuario.email,
-        assunto='Crie sua senha na Câmara do Comércio de Café',
-        corpo=f'O backoffice da Câmara cadastrou você para agir por {membro.nome}, como '
+        assunto='Crie sua senha na Clube do Café',
+        corpo=f'O backoffice do Clube cadastrou você para agir por {membro.nome}, como '
         f'{dados.funcao.strip().lower()}. Crie a sua senha pelo link abaixo.',
         link=f'/acesso/{usuario.convite_token}', rotulo_link='Criar minha senha',
     )  # fmt: skip
@@ -151,9 +174,11 @@ def _aplicar(s: Session, membro: Membro, dados: DadosMembro):
     membro.nome = dados.nome.strip()
     membro.cidade = dados.cidade.strip()
     membro.uf = dados.uf.strip().upper()
-    membro.propriedade = dados.propriedade or None
-    membro.matricula_imovel = dados.matricula_imovel or None
-    membro.corretor = dados.corretor
+    membro.propriedade = (dados.propriedade or '').strip() or None
+    membro.matricula_imovel = (dados.matricula_imovel or '').strip() or None
+    membro.atuacoes = [a for a in Atuacao if a in dados.atuacoes]
+    membro.pode_vender = dados.pode_vender
+    membro.emite_cpr = dados.emite_cpr
 
     # Vínculos: casados pelo CPF. Quem saiu da lista perde o vínculo; quem passa a assinar assina os termos de novo.
     atuais = {v.usuario.cpf: v for v in membro.vinculos}
@@ -166,12 +191,37 @@ def _aplicar(s: Session, membro: Membro, dados: DadosMembro):
         if vinculo is None:
             vinculo = Vinculo(usuario=_pessoa(s, p, membro), funcao=p.funcao.strip(), assina=p.assina)
             membro.vinculos.append(vinculo)
-            continue
-        if p.assina and not vinculo.assina:
+        elif p.assina and not vinculo.assina:
             vinculo.termos_aceitos_em = None
             vinculo.termos_versao = None
         vinculo.funcao = p.funcao.strip()
         vinculo.assina = p.assina
+        # Na pessoa física, o titular administra a própria conta
+        vinculo.perfil = PerfilVinculo.ADMINISTRADOR if membro.tipo_pessoa == TipoPessoa.PF else p.perfil
+    # Toda empresa tem ao menos um administrador: sem indicação, é o primeiro que assina
+    if membro.vinculos and not any(v.perfil == PerfilVinculo.ADMINISTRADOR for v in membro.vinculos):
+        primeiro = next((v for v in membro.vinculos if v.assina), membro.vinculos[0])
+        primeiro.perfil = PerfilVinculo.ADMINISTRADOR
+
+
+HABILITACOES = {'pode_vender': 'pode vender', 'emite_cpr': 'emite CPR'}
+
+
+def _habilitacoes(membro: Membro) -> dict[str, bool]:
+    return {campo: getattr(membro, campo) for campo in HABILITACOES}
+
+
+def _registrar_habilitacoes(s: Session, operador: Usuario, membro: Membro, antes: dict[str, bool]):
+    """Uma linha na auditoria para cada habilitação que mudou (decisão de 15/12/2026)."""
+    for campo, rotulo in HABILITACOES.items():
+        agora = getattr(membro, campo)
+        if antes.get(campo, False) == agora:
+            continue
+        eventos.registrar(
+            s, autor=operador, tipo='habilitacao_alterada', entidade='membro', entidade_id=membro.id,
+            descricao=f'{membro.nome}: {"habilitado" if agora else "desabilitado"} — {rotulo}',
+            dados={'habilitacao': campo, 'de': antes.get(campo, False), 'para': agora},
+        )  # fmt: skip
 
 
 def listar(s: Session, operador: Usuario) -> list[Membro]:
@@ -198,6 +248,7 @@ def criar(s: Session, operador: Usuario, dados: DadosMembro) -> Membro:
     eventos.registrar(
         s, autor=operador, tipo='membro_criado', entidade='membro', entidade_id=membro.id, descricao='Membro cadastrado'
     )
+    _registrar_habilitacoes(s, operador, membro, {})
     return membro
 
 
@@ -205,12 +256,14 @@ def editar(s: Session, operador: Usuario, membro_id: int, dados: DadosMembro) ->
     membro = obter(s, operador, membro_id)
     if erros := _validar(s, dados, membro_id):
         raise ErroDeNegocio(' '.join(erros))
+    antes = _habilitacoes(membro)
     _aplicar(s, membro, dados)
     s.flush()
     eventos.registrar(
         s, autor=operador, tipo='membro_editado', entidade='membro', entidade_id=membro.id,
         descricao='Cadastro alterado', dados={'pessoas': [v.usuario.nome for v in membro.vinculos]},
     )  # fmt: skip
+    _registrar_habilitacoes(s, operador, membro, antes)
     return membro
 
 
@@ -242,7 +295,7 @@ def buscar(s: Session, termo: str) -> list[Membro]:
     if len(digitos) in (11, 14) and not any(c.isalpha() for c in termo):
         filtro = Membro.documento == digitos
     elif len(termo) >= MINIMO_BUSCA:
-        # Sem acento e sem caixa, em Python: a Câmara tem poucos membros e o Postgres não tem unaccent instalado
+        # Sem acento e sem caixa, em Python: o Clube tem poucos membros e o Postgres não tem unaccent instalado
         procura = _sem_acento(termo)
         consulta = select(Membro).options(_com_vinculos()).where(Membro.ativo).order_by(Membro.nome)
         return [m for m in s.scalars(consulta) if procura in _sem_acento(m.nome) and m.apto()][:LIMITE_BUSCA]
