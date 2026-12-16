@@ -67,9 +67,23 @@ basic_auth() {
   echo "Basic auth criado: usuário camara, senha em deploy/.env.prod (BASIC_AUTH_SENHA)"
 }
 
+conferir_dependencias() {
+  # A imagem instala sem o grupo dev: importa todo o app num ambiente igual, antes de mandar para a VM
+  local venv=/tmp/clube-cafe-venv-prod
+  UV_PROJECT_ENVIRONMENT=$venv uv sync --frozen --no-dev --quiet
+  "$venv/bin/python" -c "
+import importlib, pkgutil, app
+for m in pkgutil.walk_packages(app.__path__, 'app.'):
+    if m.name != 'app.main':
+        importlib.import_module(m.name)
+import scripts.demo, scripts.seed
+" || { echo "O app não importa sem as dependências de desenvolvimento: confira o pyproject.toml."; exit 1; }
+}
+
 publicar() {
   env_prod
   basic_auth
+  conferir_dependencias
   [ -z "$(git status --porcelain -- app migrations scripts deploy Dockerfile pyproject.toml uv.lock alembic.ini)" ] \
     || { echo "Há mudanças sem commit no código: o deploy envia só o que está commitado."; exit 1; }
   git archive --format=tar.gz -o /tmp/clube-cafe.tar.gz HEAD
