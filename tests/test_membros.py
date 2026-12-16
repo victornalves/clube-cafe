@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import select
 
-from app.domain.models import EmailSimulado, Papel, TipoEmail, TipoPessoa
+from app.domain.models import EmailSimulado, Papel, PerfilVinculo, TipoEmail, TipoPessoa
 from app.services import adesao, membros
 from app.services.erros import AcessoNegado, ErroDeNegocio
 from app.services.membros import TITULAR, DadosMembro, DadosPessoa
@@ -143,3 +143,14 @@ def test_desativado_nao_e_selecionavel(s, operador):
     assert m in membros.selecionaveis(s)
     membros.alterar_ativo(s, operador, m.id, False)
     assert m not in membros.selecionaveis(s)
+
+
+def test_outras_empresas_e_perfil_mantido_ao_editar(s, operador):
+    a = membros.criar(s, operador, empresa(socio(1), socio(2, perfil=PerfilVinculo.ADMINISTRADOR)))
+    b = membros.criar(s, operador, empresa(socio(1), documento='11.222.333/0001-81', nome='Outra Ltda'))
+    outras = membros.outras_empresas(s, operador, a)
+    s1 = next(v for v in a.vinculos if v.usuario.email == 's1@teste.com')
+    assert outras == {s1.usuario_id: [b.nome]}
+    membros.editar(s, operador, a.id, empresa(socio(1), socio(2, perfil=PerfilVinculo.ADMINISTRADOR)))
+    perfis = {v.usuario.email: v.perfil for v in a.vinculos}
+    assert perfis == {'s1@teste.com': PerfilVinculo.USUARIO, 's2@teste.com': PerfilVinculo.ADMINISTRADOR}

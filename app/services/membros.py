@@ -237,6 +237,24 @@ def obter(s: Session, operador: Usuario, membro_id: int) -> Membro:
     return membro
 
 
+def outras_empresas(s: Session, operador: Usuario, membro: Membro) -> dict[int, list[str]]:
+    """Pessoa → outros membros por quem ela também age (a mesma pessoa em várias empresas)."""
+    exigir_papel(operador, Papel.OPERADOR)
+    ids = [v.usuario_id for v in membro.vinculos]
+    if not ids:
+        return {}
+    linhas = s.execute(
+        select(Vinculo.usuario_id, Membro.nome)
+        .join(Membro, Membro.id == Vinculo.membro_id)
+        .where(Vinculo.usuario_id.in_(ids), Vinculo.membro_id != membro.id)
+        .order_by(Membro.nome)
+    )
+    outras: dict[int, list[str]] = {}
+    for usuario_id, nome in linhas:
+        outras.setdefault(usuario_id, []).append(nome)
+    return outras
+
+
 def criar(s: Session, operador: Usuario, dados: DadosMembro) -> Membro:
     exigir_papel(operador, Papel.OPERADOR)
     if erros := _validar(s, dados):

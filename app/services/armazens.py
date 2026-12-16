@@ -151,6 +151,15 @@ def descredenciar(s: Session, operador: Usuario, armazem_id: int, motivo: str) -
     return _mudar(s, operador, armazem_id, {S.ATIVO, S.SUSPENSO}, S.DESCREDENCIADO, motivo, 'descredenciar')
 
 
+def entregas_por_armazem(s: Session, operador: Usuario) -> dict[int, int]:
+    """Quantos registros escolheram cada armazém (a lista mostra o peso de cada um)."""
+    exigir_papel(operador, Papel.OPERADOR)
+    linhas = s.execute(
+        select(Registro.armazem_id, func.count()).where(Registro.armazem_id.is_not(None)).group_by(Registro.armazem_id)
+    )
+    return {armazem_id: n for armazem_id, n in linhas}
+
+
 def registros_com_entrega(s: Session, operador: Usuario, armazem_id: int) -> list[Registro]:
     """Os registros que entregam neste armazém, para o backoffice ver o impacto antes de suspender."""
     exigir_papel(operador, Papel.OPERADOR)
