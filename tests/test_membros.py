@@ -115,7 +115,8 @@ def test_cada_signatario_assina_os_termos(s, operador):
     m = membros.criar(s, operador, empresa(socio(1), socio(2), socio(3, assina=False)))
     um, dois, opera = (v.usuario for v in m.vinculos)
     assert [p.nome for p in (v.usuario for v in m.termos_pendentes())] == ['Sócio 1', 'Sócio 2']
-    assert not adesao.precisa_assinar_termos(s, opera)  # quem só opera não assina os termos
+    # Quem só opera também aceita os termos para entrar (RN-154), mas o membro fica apto pelos que assinam
+    assert adesao.precisa_assinar_termos(s, opera)
     adesao.assinar_termos(s, um)
     assert not m.apto()
     adesao.assinar_termos(s, dois)

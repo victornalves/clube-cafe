@@ -681,7 +681,7 @@ def criar_senha(s: Session, token: str, senha: str, confirmacao: str) -> Usuario
 
 
 def termos_pendentes(s: Session, usuario: Usuario) -> list[Vinculo]:
-    """Os membros (ativos) pelos quais a pessoa assina e ainda não aceitou os termos do Clube."""
+    """Os membros (ativos) pelos quais a pessoa age e ainda não aceitou os termos. Todos aceitam, assinando ou não (RN-154)."""
     if usuario.papel != Papel.MEMBRO:
         return []
     return list(
@@ -689,7 +689,7 @@ def termos_pendentes(s: Session, usuario: Usuario) -> list[Vinculo]:
             select(Vinculo)
             .join(Vinculo.membro)
             .options(selectinload(Vinculo.membro))
-            .where(Vinculo.usuario_id == usuario.id, Vinculo.assina, Vinculo.termos_aceitos_em.is_(None), Membro.ativo)
+            .where(Vinculo.usuario_id == usuario.id, Vinculo.termos_aceitos_em.is_(None), Membro.ativo)
             .order_by(Vinculo.id)
         )
     )

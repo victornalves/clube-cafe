@@ -21,6 +21,7 @@ from app.ui.backoffice import membros as backoffice_membros  # noqa: F401
 from app.ui.backoffice import registros as backoffice_registros  # noqa: F401
 from app.ui.membro import (
     assinar,  # noqa: F401
+    conta,  # noqa: F401
     registro,  # noqa: F401
     termos,  # noqa: F401
 )

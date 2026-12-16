@@ -226,7 +226,7 @@ def main():
                     Vinculo(
                         usuario=pessoas[apelido], funcao=funcao, assina=assina,
                         perfil=PerfilVinculo.ADMINISTRADOR if administra else PerfilVinculo.USUARIO,
-                        termos_aceitos_em=agora if assina else None, termos_versao='1' if assina else None,
+                        termos_aceitos_em=agora, termos_versao='1',
                     )
                 )  # fmt: skip
             s.add(membro)

@@ -5,7 +5,7 @@ from nicegui import ui
 
 from app.db import sessao
 from app.domain.estados import VISAO_MEMBRO, Estado
-from app.domain.formatos import formatar_documento, formatar_inteiro, formatar_reais
+from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import Membro, Papel, PerfilVinculo, Registro, TipoPessoa, Usuario
 from app.services import comunicados, envelopes, inicio, membros, registros
 from app.ui.componentes import (
@@ -14,9 +14,7 @@ from app.ui.componentes import (
     bloco,
     botao,
     cabecalho,
-    campo,
     chip,
-    grade,
     icone,
     indicador,
     resumo_objeto,
@@ -367,31 +365,3 @@ def tela_notificacoes(usuario: Usuario, abrir: int | None = None):
     lista()
     if abrir:
         ui.timer(0.1, lambda: ler(abrir), once=True)
-
-
-@pagina('/conta', Papel.MEMBRO, 'Minha conta')
-def minha_conta(usuario: Usuario):
-    with sessao() as s:
-        meu = membros.vinculo_ativo(s, usuario)
-        eu = meu.membro
-        pessoas = [(v.usuario.nome, v.funcao, v.assina, v.termos_aceitos_em) for v in eu.vinculos]
-    cabecalho('Minha conta', 'Para alterar algum dado, fale com o backoffice.')
-    with ui.element('div').classes('cc-pilha larga'):
-        with bloco('Você'), grade():
-            campo('Nome', usuario.nome)
-            campo('CPF', formatar_documento(usuario.cpf or ''))
-            campo('E-mail de acesso', usuario.email)
-            campo(f'Por {eu.nome}', f'{meu.funcao}{"" if meu.assina else " · não assina"}')
-        with bloco('Membro'), grade():
-            campo('Nome ou razão social', eu.nome)
-            campo('CPF ou CNPJ', formatar_documento(eu.documento))
-            campo('Cidade', f'{eu.cidade}/{eu.uf}')
-            campo('Membro desde', eu.membro_desde.strftime('%d/%m/%Y'))
-        if eu.tipo_pessoa == TipoPessoa.PJ:
-            with bloco('Pessoas da empresa', subtitulo='Quem assina pela empresa assina cada contrato e os termos.'):
-                for nome, funcao, assina, termos in pessoas:
-                    situacao = (
-                        'Opera, não assina' if not assina
-                        else 'Assina · termos aceitos' if termos else 'Assina · termos pendentes'
-                    )  # fmt: skip
-                    campo(f'{nome} · {funcao}', situacao)

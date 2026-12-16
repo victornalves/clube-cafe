@@ -78,7 +78,8 @@ class Membro(Base):
     pode_vender: Mapped[bool] = mapped_column(default=False)
     emite_cpr: Mapped[bool] = mapped_column(default=False)  # só com pode_vender e atuação de produtor ou cooperativa
     ativo: Mapped[bool] = mapped_column(default=True)
-    membro_desde: Mapped[date] = mapped_column(Date, server_default=func.current_date())
+    # Data local do servidor (o current_date do banco é UTC e virava o dia seguinte depois das 21h)
+    membro_desde: Mapped[date] = mapped_column(Date, default=date.today, server_default=func.current_date())
 
     vinculos: Mapped[list['Vinculo']] = relationship(
         back_populates='membro', order_by='Vinculo.id', cascade='all, delete-orphan'
