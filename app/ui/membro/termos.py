@@ -43,7 +43,7 @@ def termos(usuario: Usuario):
 
     if not pendentes:
         ui.label('Você já assinou os termos.').classes('text-grey-8')
-        ui.button('Ir para meus registros', on_click=lambda: ui.navigate.to('/')).props('unelevated no-caps')
+        ui.button('Ir para o início', on_click=lambda: ui.navigate.to('/')).props('unelevated no-caps')
         return
 
     with ui.card().classes('w-full'):

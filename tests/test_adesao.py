@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.domain.adesao import SituacaoProposta as S
-from app.domain.models import Atuacao, EmailSimulado, Papel, TipoEmail
+from app.domain.models import EmailSimulado, Papel, TipoEmail
 from app.services import adesao, auth, emails
 from app.services.adesao import (
     Arquivo,

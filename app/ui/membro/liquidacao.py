@@ -175,8 +175,11 @@ def _acao(usuario: Usuario | None, registro: Registro, vinculo: Vinculo | None):
                 faltam = ', '.join(m.nome for m in liquidacao.faltam_confirmar(registro))
                 ui.label(f'Aguardando {faltam} confirmar a liquidação.').classes(espera)
         elif registro.estado == Estado.LIQUIDADO:
-            ui.label('Contrato cumprido. O Clube pediu a baixa da CPR na B3; você não precisa fazer nada.'
-                     if registro.com_cpr else 'Contrato cumprido e encerrado.').classes(espera)
+            ui.label(
+                'Contrato cumprido. O Clube pediu a baixa da CPR na B3; você não precisa fazer nada.'
+                if registro.com_cpr
+                else 'Contrato cumprido e encerrado.'
+            ).classes(espera)
         else:
             ui.label('Contrato encerrado.').classes(espera)
 
@@ -276,8 +279,10 @@ def _dialogo_liquidacao(usuario: Usuario, registro: Registro, eu: Membro):
             f'Declaro{pela} que o contrato {registro.numero} foi cumprido: o café foi entregue e o pagamento recebido. '
             'Não tenho nada a reclamar sobre este contrato.'
         )
-        aviso_simulado('Aceite simples, sem certificado digital (variação assumida, pendência 1.70).'
-                       + (' Com as duas partes, o Clube pede a baixa da CPR na B3.' if registro.com_cpr else ''))
+        aviso_simulado(
+            'Aceite simples, sem certificado digital (variação assumida, pendência 1.70).'
+            + (' Com as duas partes, o Clube pede a baixa da CPR na B3.' if registro.com_cpr else '')
+        )
 
         def enviar():
             def gravar():

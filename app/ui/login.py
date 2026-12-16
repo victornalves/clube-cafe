@@ -4,6 +4,7 @@ from nicegui import app, ui
 from app.db import sessao
 from app.services import auth
 from app.ui.tema import CORES, INICIO, entrar_como, marca_destaque, usuario_logado
+from app.ui.tema import entrar as entrar_sessao
 
 
 @ui.page('/login', title='Entrar · Clube do Café')
@@ -23,9 +24,7 @@ def login():
         if usuario is None:
             ui.notify('E-mail ou senha incorretos.', type='negative')
             return
-        app.storage.user['usuario_id'] = usuario.id
-        app.storage.user.pop('membro_id', None)
-        ui.navigate.to(INICIO[usuario.papel])
+        entrar_sessao(usuario)
 
     with ui.column().classes('items-center justify-center w-full max-w-3xl mx-auto q-px-md q-py-xl min-h-screen'):
         with ui.column().classes('items-center q-mb-lg'):

@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy import select
@@ -26,6 +28,12 @@ def autenticar(s: Session, email: str, senha: str) -> Usuario | None:
     return usuario
 
 
+def registrar_acesso(s: Session, usuario: Usuario):
+    """Guarda o acesso anterior, que o Início mostra ("seu último acesso foi em...")."""
+    usuario.acesso_anterior_em = usuario.ultimo_acesso_em
+    usuario.ultimo_acesso_em = datetime.now(UTC)
+
+
 def buscar(s: Session, usuario_id: int) -> Usuario | None:
     usuario = s.get(Usuario, usuario_id)
     return usuario if usuario and usuario.ativo else None
@@ -33,7 +41,7 @@ def buscar(s: Session, usuario_id: int) -> Usuario | None:
 
 # Personas de demonstração (scripts.seed). Só elas entram sem senha, e só com CLUBE_LOGIN_DEMO ligado
 PERSONAS_DEMO = [
-    ('jose@membro.demo', 'José', 'Produtor, vende'),
+    ('jose@membro.demo', 'José', 'Produtor, emite CPR'),
     ('rodrigo@membro.demo', 'Rodrigo', 'Tostado, procurador, assina'),
     ('fernanda@membro.demo', 'Fernanda', 'Tostado, sócia, assina junto'),
     ('bruno@membro.demo', 'Bruno', 'Tostado, opera sem assinar'),
@@ -42,7 +50,7 @@ PERSONAS_DEMO = [
     ('helena@membro.demo', 'Helena', 'Cooperativa e produtora'),
     ('claudia.ferraz@membro.demo', 'Cláudia F.', 'Monte Verde, compra'),
     ('paulo@membro.demo', 'Paulo', 'Café Aurora, compra'),
-    ('marta@membro.demo', 'Marta', 'Produtora sem matrícula'),
+    ('marta@membro.demo', 'Marta', 'Produtora, sem CPR'),
     ('claudia@backoffice.demo', 'Cláudia', 'Backoffice, operadora'),
 ]
 

@@ -28,14 +28,14 @@ def novo(usuario: Usuario):
     editor(usuario, None, 1)
 
 
-@pagina('/registros/{registro_id}', Papel.MEMBRO, 'Registro')
+@pagina('/registros/{registro_id}', Papel.MEMBRO, 'Registro', ativo='/registros')
 def abrir(usuario: Usuario, registro_id: int, etapa: int | None = None):
     try:
         with sessao() as s:
             registro = registros.obter(s, usuario, registro_id)
     except NaoEncontrado:
         titulo_pagina('Registro não encontrado', 'Ele não existe ou você não é parte dele.')
-        ui.button('Voltar para meus registros', on_click=lambda: ui.navigate.to('/')).props('flat no-caps')
+        ui.button('Voltar para meus registros', on_click=lambda: ui.navigate.to('/registros')).props('flat no-caps')
         return
     if registro.estado == Estado.RASCUNHO and registro.autor_id == usuario.id:
         if etapa is None:
@@ -73,7 +73,7 @@ def editor(usuario: Usuario, registro: Registro | None, etapa: int):
         plural = 'registros esperam' if len(pendentes) > 1 else 'registro espera'
         with (
             ui.card().classes('w-full bg-orange-1 q-pa-sm cursor-pointer').props('flat bordered')
-            .on('click', lambda: ui.navigate.to('/')),
+            .on('click', lambda: ui.navigate.to('/registros')),
             ui.row().classes('items-center no-wrap gap-2'),
         ):  # fmt: skip
             ui.icon('draw', color='accent')
@@ -82,7 +82,7 @@ def editor(usuario: Usuario, registro: Registro | None, etapa: int):
 
     if registro:
         with ui.row().classes('w-full items-center gap-2'):
-            ui.link('Meus registros', '/').classes('text-primary')
+            ui.link('Meus registros', '/registros').classes('text-primary')
             ui.label('›').classes('text-grey-6')
             ui.label(registro.numero).classes('text-grey-8')
     titulo_pagina(
@@ -316,7 +316,7 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
             _ir(resultado['id'], 2)
 
     with ui.row().classes('w-full justify-between'):
-        ui.button('Ver meus registros', on_click=lambda: ui.navigate.to('/')).props('flat no-caps')
+        ui.button('Ver meus registros', on_click=lambda: ui.navigate.to('/registros')).props('flat no-caps')
         ui.button('Continuar', on_click=continuar).props('unelevated no-caps icon-right=arrow_forward')
 
 
@@ -458,7 +458,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
 
     def salvar_e_sair():
         gravar()
-        ui.navigate.to('/')
+        ui.navigate.to('/registros')
 
     with ui.row().classes('w-full items-center'):
         ui.button('Voltar para partes', icon='arrow_back', on_click=lambda: (gravar(), _ir(registro.id, 1))).props(
@@ -512,7 +512,7 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
                 def confirmar():
                     with sessao() as s:
                         registros.descartar(s, usuario, registro.id)
-                    ui.navigate.to('/')
+                    ui.navigate.to('/registros')
 
                 ui.button('Descartar', on_click=confirmar).props('unelevated no-caps color=negative')
         dialogo.open()
@@ -520,7 +520,7 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
     with ui.row().classes('w-full items-center'):
         ui.button('Descartar rascunho', icon='delete_outline', on_click=descartar).props('flat no-caps color=negative')
         ui.space()
-        ui.button('Salvar e sair', on_click=lambda: ui.navigate.to('/')).props('flat no-caps')
+        ui.button('Salvar e sair', on_click=lambda: ui.navigate.to('/registros')).props('flat no-caps')
         ui.button(
             'Gerar envelope para assinatura', icon='draw', on_click=lambda: gerar_envelope(usuario, registro)
         ).props('unelevated no-caps')

@@ -1,0 +1,68 @@
+/* Clube do Café — generated from tokens.json */
+:root, [data-theme="claro"] {
+  --verde: #2F5A1E;
+  --verde-escuro: #244716;
+  --verde-claro: #E4ECDC;
+  --no-verde: #FFFFFF;
+  --no-verde-suave: #D3E0CB;
+  --marrom: #6B3A17;
+  --marrom-claro: #F2E6DA;
+  --caramelo: #B86B12;
+  --caramelo-texto: #8A4E0B;
+  --caramelo-claro: #F7E8D3;
+  --tinta: #24201B;
+  --tinta-media: #443D34;
+  --tinta-suave: #5A5248;
+  --papel: #EFEADF;
+  --superficie: #FFFFFF;
+  --superficie-2: #F7F4EE;
+  --neutro-claro: #ECE7DD;
+  --linha: #D9D0C1;
+  --linha-forte: #8A8072;
+  --erro: #A3281B;
+  --erro-claro: #F8E3DF;
+  --petroleo: #1D615C;
+  --petroleo-claro: #DCECE9;
+  --info: #2B5470;
+  --info-claro: #E1EAF1;
+  --foco: var(--caramelo);
+  --sombra-bloco: 0 1px 3px rgba(36,32,27,0.14), 0 1px 2px rgba(36,32,27,0.08);
+  --sombra-flutuante: 0 8px 24px rgba(36,32,27,0.18), 0 2px 6px rgba(36,32,27,0.10);
+}
+:root {
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 24px;
+  --espaco-6: 32px;
+  --espaco-7: 48px;
+  --espaco-8: 64px;
+  --raio-sm: 4px;
+  --raio-md: 8px;
+  --raio-pill: 999px;
+  --altura-controle: 44px;
+  --altura-barra: 56px;
+  --altura-nav-inferior: 68px;
+  --largura-menu-lateral: 256px;
+  --largura-membro: 1040px;
+  --largura-backoffice: 1320px;
+  --largura-formulario: 560px;
+  --font-marca: "Cormorant Garamond", "Cormorant", Garamond, Georgia, serif;
+  --font-interface: "Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif;
+  --font-numeros: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+.marca { font-family: var(--font-marca); font-size: 17px; line-height: 20px; font-weight: 600; letter-spacing: 0.1em; }
+.display { font-family: var(--font-marca); font-size: 40px; line-height: 44px; font-weight: 600; }
+.titulo-pagina { font-family: var(--font-marca); font-size: 32px; line-height: 38px; font-weight: 600; }
+.titulo-secao { font-family: var(--font-interface); font-size: 21px; line-height: 28px; font-weight: 600; }
+.titulo-bloco { font-family: var(--font-interface); font-size: 18px; line-height: 24px; font-weight: 600; }
+.corpo { font-family: var(--font-interface); font-size: 17px; line-height: 26px; font-weight: 400; }
+.corpo-forte { font-family: var(--font-interface); font-size: 17px; line-height: 26px; font-weight: 600; }
+.apoio { font-family: var(--font-interface); font-size: 15px; line-height: 22px; font-weight: 400; }
+.rotulo { font-family: var(--font-interface); font-size: 15px; line-height: 20px; font-weight: 600; }
+.legenda { font-family: var(--font-interface); font-size: 14px; line-height: 20px; font-weight: 400; }
+.controle { font-family: var(--font-interface); font-size: 16px; line-height: 20px; font-weight: 600; }
+.protocolo { font-family: var(--font-numeros); font-size: 15px; line-height: 22px; font-weight: 500; }
+.valor { font-family: var(--font-numeros); font-size: 17px; line-height: 26px; font-weight: 500; }
+.valor-tabela { font-family: var(--font-numeros); font-size: 15px; line-height: 22px; font-weight: 400; }

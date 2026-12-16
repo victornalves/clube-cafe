@@ -39,10 +39,7 @@ PAISES = ['Brasil', 'Alemanha', 'Argentina', 'Bélgica', 'Canadá', 'Colômbia',
 TEXTOS_ACEITE = {
     'Termos de uso': [
         'O membro usa a plataforma para formalizar, assinar e registrar contratos de café com outros membros.',
-        (
-            'Toda transação registrada está sujeita às regras do Clube do Café e às do Agente de Registro '
-            'na B3.'
-        ),
+        ('Toda transação registrada está sujeita às regras do Clube do Café e às do Agente de Registro na B3.'),
         'Alterações destes termos são comunicadas por circular, pela plataforma e por e-mail.',
     ],
     'Política de privacidade (LGPD)': [
@@ -166,7 +163,6 @@ def formulario(conteudo):
         uf.bind_visibility_from(pais, 'value', backward=lambda v: (v or 'Brasil') == 'Brasil')
         pais.on_value_change(lambda e: telefone.props(
             f'label="{"Telefone com DDD" if (e.value or "Brasil") == "Brasil" else "Telefone com código do país"}"'))  # fmt: skip
-
 
         with ui.column().classes('w-full gap-2') as bloco_pj:
             ui.label('Pessoas da empresa que assinam por ela').classes('text-subtitle2 q-mt-sm')

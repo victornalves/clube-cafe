@@ -567,6 +567,8 @@ class Parametros(Base):
     atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     atualizado_por_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
 
+    atualizado_por: Mapped[Usuario | None] = relationship()
+
 
 class CprNaB3Simulada(Base):
     """O "lado da B3": o que ela registrou. Permite consultar antes de reenviar."""
@@ -705,6 +707,9 @@ class TipoEmail(enum.StrEnum):
     REGISTRO_ENTREGA = 'registro_entrega'
     REGISTRO_PAGAMENTO = 'registro_pagamento'
     REGISTRO_LIQUIDACAO = 'registro_liquidacao'
+    CODIGO_ASSINATURA = 'codigo_assinatura'
+    ACESSO_PEDIDO = 'acesso_pedido'
+    ACESSO_DECIDIDO = 'acesso_decidido'
 
 
 class EmailSimulado(Base):
@@ -723,3 +728,100 @@ class EmailSimulado(Base):
     proposta_id: Mapped[int | None] = mapped_column(ForeignKey('proposta_adesao.id'))
     tipo: Mapped[TipoEmail] = mapped_column(Enum(TipoEmail, native_enum=False, length=30))
     registro_id: Mapped[int | None] = mapped_column(ForeignKey('registro.id'))
+    # Notificações dentro do app (Início do membro): o e-mail recebido também pode ser lido por lá
+    lido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    canal: Mapped[str] = mapped_column(String(10), default='email', server_default='email')  # email | whatsapp
+
+
+class AvisoClube(Base):
+    """Aviso publicado pelo backoffice para todos os membros (Início do membro, 15/12/2026)."""
+
+    __tablename__ = 'aviso_clube'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(150))
+    texto: Mapped[str] = mapped_column(String(3000))
+    importante: Mapped[bool] = mapped_column(default=False)
+    publicado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    publicado_por_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    retirado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    publicado_por: Mapped[Usuario] = relationship()
+
+
+class LeituraAviso(Base):
+    __tablename__ = 'leitura_aviso'
+    __table_args__ = (UniqueConstraint('aviso_id', 'usuario_id'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    aviso_id: Mapped[int] = mapped_column(ForeignKey('aviso_clube.id'))
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    lido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PedidoAcesso(Base):
+    """O administrador de um membro pede a inclusão ou a saída de uma pessoa. Sempre o backoffice decide (RN-154)."""
+
+    __tablename__ = 'pedido_acesso'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(20))  # inclusao | saida
+    membro_id: Mapped[int] = mapped_column(ForeignKey('membro.id'))
+    pedido_por_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Inclusão: quem entra. Saída: o vínculo que sai
+    nome: Mapped[str | None] = mapped_column(String(200))
+    cpf: Mapped[str | None] = mapped_column(String(11))
+    email: Mapped[str | None] = mapped_column(String(254))
+    funcao: Mapped[str | None] = mapped_column(String(100))
+    assina: Mapped[bool] = mapped_column(default=False)
+    perfil: Mapped[PerfilVinculo] = mapped_column(
+        Enum(PerfilVinculo, native_enum=False, length=20), default=PerfilVinculo.USUARIO
+    )
+    vinculo_id: Mapped[int | None] = mapped_column(ForeignKey('vinculo.id', ondelete='SET NULL'))
+    observacao: Mapped[str | None] = mapped_column(String(1000))
+    situacao: Mapped[str] = mapped_column(String(20), default='aguardando')  # aguardando | aprovado | recusado
+    decidido_por_id: Mapped[int | None] = mapped_column(ForeignKey('usuario.id'))
+    decidido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_recusa: Mapped[str | None] = mapped_column(String(1000))
+
+    membro: Mapped[Membro] = relationship()
+    pedido_por: Mapped[Usuario] = relationship(foreign_keys=[pedido_por_id])
+    decidido_por: Mapped[Usuario | None] = relationship(foreign_keys=[decidido_por_id])
+
+
+class RelatorioComite(Base):
+    """Relatório gerado para a reunião do comitê de admissão, guardado para consulta (decisão de 15/12/2026)."""
+
+    __tablename__ = 'relatorio_comite'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[str | None] = mapped_column(String(20), unique=True)  # REL-AAAA-NNNN
+    gerado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    gerado_por_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    reuniao_data: Mapped[date | None] = mapped_column(Date)
+    propostas: Mapped[list[int]] = mapped_column(JSON, default=list)
+    # Impressão digital do conteúdo: propostas e a última alteração de cada uma. Igual = relatório idêntico
+    impressao: Mapped[str] = mapped_column(String(64))
+    com_anexos: Mapped[bool] = mapped_column(default=False)
+    pdf: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    paginas: Mapped[int] = mapped_column(default=0)
+    anexos_fora: Mapped[list[str]] = mapped_column(JSON, default=list)  # anexos que não viram PDF
+
+    gerado_por: Mapped[Usuario] = relationship()
+
+
+class CodigoAssinatura(Base):
+    """Código de confirmação enviado antes de assinar (e-mail ou WhatsApp, simulado). Só o hash fica gravado."""
+
+    __tablename__ = 'codigo_assinatura'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
+    envelope_id: Mapped[int] = mapped_column(ForeignKey('envelope.id'))
+    canal: Mapped[str] = mapped_column(String(10))  # email | whatsapp
+    codigo_hash: Mapped[str] = mapped_column(String(64))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    tentativas: Mapped[int] = mapped_column(default=0)
+    confirmado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

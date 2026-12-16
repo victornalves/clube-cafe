@@ -242,7 +242,7 @@ def detalhe(usuario: Usuario, registro: Registro):
     retrato = _retrato(registro)
 
     with ui.row().classes('w-full items-center gap-2'):
-        ui.link('Meus registros', '/').classes('text-primary')
+        ui.link('Meus registros', '/registros').classes('text-primary')
         ui.label('›').classes('text-grey-6')
         ui.label(registro.numero).classes('text-grey-8')
     with ui.row().classes('w-full items-center justify-between'):

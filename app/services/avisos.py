@@ -32,6 +32,8 @@ PAPEL = {
 
 def papel(p: PapelNoRegistro, com_cpr: bool) -> str:
     return PAPEL[p] if com_cpr or p == PapelNoRegistro.CORRETOR else p.value
+
+
 DOCUMENTO = {TipoDocumento.CONTRATO: 'o contrato', TipoDocumento.CPR: 'a CPR'}
 
 
@@ -107,14 +109,11 @@ def pedir_assinaturas(s: Session, registro: Registro, envelope: Envelope, *, rea
 
 
 def envelope_assinado(s: Session, registro: Registro, envelope: Envelope):
-    corpo = (
-        f'Todas as partes assinaram o registro {registro.numero}: {_contrato(registro)}. '
-        + (
-            'O registro da CPR na B3 está em processamento; você não precisa fazer nada. '
-            'Avisamos de novo quando a B3 confirmar.'
-            if registro.com_cpr
-            else 'O contrato já vale e fica registrado no Clube.'
-        )
+    corpo = f'Todas as partes assinaram o registro {registro.numero}: {_contrato(registro)}. ' + (
+        'O registro da CPR na B3 está em processamento; você não precisa fazer nada. '
+        'Avisamos de novo quando a B3 confirmar.'
+        if registro.com_cpr
+        else 'O contrato já vale e fica registrado no Clube.'
     )
     for pessoa in _todos(registro, envelope):
         _enviar(s, TipoEmail.REGISTRO_ASSINADO, registro, pessoa,
@@ -189,13 +188,10 @@ def falta_confirmar_liquidacao(s: Session, registro: Registro, falta: Membro, ja
 
 
 def liquidado(s: Session, registro: Registro):
-    corpo = (
-        f'Vendedor e comprador confirmaram a liquidação do registro {registro.numero}: {_contrato(registro)}. '
-        + (
-            'O Clube pediu a baixa da CPR na B3; avisamos quando ela for confirmada.'
-            if registro.com_cpr
-            else 'O contrato está encerrado.'
-        )
+    corpo = f'Vendedor e comprador confirmaram a liquidação do registro {registro.numero}: {_contrato(registro)}. ' + (
+        'O Clube pediu a baixa da CPR na B3; avisamos quando ela for confirmada.'
+        if registro.com_cpr
+        else 'O contrato está encerrado.'
     )
     _para_todos(s, TipoEmail.REGISTRO_LIQUIDACAO, registro, f'Registro {registro.numero} liquidado', corpo)
 
@@ -253,8 +249,11 @@ def pedido_respondido(s: Session, p):
 def pedido_assinado(s: Session, p):
     rotulo, texto = _pedido(p)
     efeito = (
-        ('O contrato está distratado e o Clube pediu a baixa da CPR na B3.' if p.registro.com_cpr
-         else 'O contrato está distratado.')
+        (
+            'O contrato está distratado e o Clube pediu a baixa da CPR na B3.'
+            if p.registro.com_cpr
+            else 'O contrato está distratado.'
+        )
         if p.tipo == 'distrato'
         else 'A mudança já vale no contrato.'
     )

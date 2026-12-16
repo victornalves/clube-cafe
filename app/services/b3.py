@@ -184,7 +184,8 @@ def processar_liquidados(s: Session, agora: datetime | None = None) -> int:
     # Só quem tem CPR tem baixa: o registro pelo Clube termina na liquidação (15/12/2026)
     pendentes = select(Registro).where(
         Registro.via == ViaRegistro.B3,
-        (Registro.estado == Estado.LIQUIDADO) | ((Registro.estado == Estado.DISTRATADO) & Registro.baixado_em.is_(None)),
+        (Registro.estado == Estado.LIQUIDADO)
+        | ((Registro.estado == Estado.DISTRATADO) & Registro.baixado_em.is_(None)),
     )
     for registro in s.scalars(pendentes).all():
         ultima = s.scalar(
