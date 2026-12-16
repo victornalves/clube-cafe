@@ -237,3 +237,24 @@ a.cc-acao { text-decoration: none; color: inherit; }
 .cc-opcao .cc-icone { color: var(--tinta-suave); margin-top: 2px; }
 .cc-opcao.marcada .cc-icone { color: var(--verde); }
 .cc-opcao:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+
+/* Kanban das propostas de adesão (J). Cinco trilhas iguais; abaixo de 5 x 200px, rola para o lado */
+.cc-kanban { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: var(--espaco-3); overflow-x: auto; padding-bottom: var(--espaco-2); }
+.cc-kanban-coluna { display: flex; flex-direction: column; gap: var(--espaco-2); background: var(--superficie-2); border: 1px solid transparent; border-radius: var(--raio-md); padding: var(--espaco-3); min-height: max(420px, calc(100vh - 420px)); }
+.cc-kanban-coluna.destaque { background: var(--caramelo-claro); }
+.cc-kanban-coluna.lateral { background: transparent; border: 1px dashed var(--linha-forte); }
+.cc-kanban-numero { width: 24px; height: 24px; flex: none; border-radius: var(--raio-pill); background: var(--verde); color: var(--superficie); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.cc-kanban-coluna.destaque .cc-kanban-numero { background: var(--caramelo-texto); }
+.cc-kanban-titulo { font-size: 16px; font-weight: 700; line-height: 20px; color: var(--verde-escuro); }
+.cc-kanban-coluna.lateral .cc-kanban-titulo { color: var(--tinta-media); }
+.cc-kanban-total { min-width: 26px; height: 22px; padding: 0 7px; border-radius: var(--raio-pill); background: var(--superficie); color: var(--tinta-media); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.cc-kanban-explicacao { font-size: 13px; line-height: 18px; color: var(--tinta-suave); min-height: 36px; }
+.cc-kanban-cartao { display: flex; flex-direction: column; gap: 4px; background: var(--superficie); border-radius: var(--raio-sm); box-shadow: var(--sombra-bloco); padding: var(--espaco-3); color: inherit; text-decoration: none; }
+.cc-kanban-cartao:hover { box-shadow: var(--sombra-flutuante); }
+.cc-kanban-cartao:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.cc-kanban-cartao .cc-num { font-size: 13px; color: var(--tinta-suave); }
+.cc-kanban-cartao .nome { font-size: 15px; line-height: 20px; font-weight: 600; }
+.cc-kanban-cartao .resumo { font-size: 13px; line-height: 18px; color: var(--tinta-media); }
+.cc-kanban-linha { font-size: 13px; line-height: 18px; color: var(--tinta-media); }
+.cc-kanban-linha .q-icon { color: var(--tinta-suave); }
+.cc-kanban-cartao .cc-selo { height: 24px; font-size: 13px; }

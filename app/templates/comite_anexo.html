@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 1.6cm; @bottom-left { content: "Clube do Café · {{ relatorio }} · anexo {{ indice }}"; font: 8pt "Helvetica Neue", Arial, sans-serif; color: #8a6d4a; } }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #2E2A24; margin: 0; }
+  .faixa { border-left: 4px solid #A8743A; background: #FAF3E8; padding: 10px 14px; }
+  .rot { font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; color: #6B4423; }
+  h1 { font-size: 14pt; margin: 2px 0; }
+  p { margin: 0; font-size: 9.5pt; color: #5c5246; }
+  .imagem { text-align: center; margin-top: 14px; }
+  .imagem img { max-width: 100%; max-height: 22cm; }
+</style>
+</head>
+<body>
+<div class="faixa">
+  <div class="rot">Anexo {{ indice }} · {{ tipo }}</div>
+  <h1>{{ proposta }}</h1>
+  <p>{{ arquivo }}</p>
+</div>
+<div class="imagem"><img src="{{ imagem }}"></div>
+</body>
+</html>

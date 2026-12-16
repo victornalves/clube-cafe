@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Relatório do comitê {{ numero }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 2cm 1.8cm 2.2cm;
+    @bottom-left { content: "Clube do Café · comitê de admissão · {{ numero }}"; font: 8pt "Helvetica Neue", Arial, sans-serif; color: #8a6d4a; }
+    @bottom-right { content: "página " counter(page) " de " counter(pages); font: 8pt "Helvetica Neue", Arial, sans-serif; color: #8a6d4a; }
+  }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #2E2A24; }
+  header { border-bottom: 2px solid #3F5B2E; padding-bottom: 10px; margin-bottom: 18px; }
+  .marca { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #6B4423; }
+  h1 { font-size: 17pt; color: #3F5B2E; margin: 2px 0 4px; }
+  .meta { font-size: 9pt; color: #5c5246; }
+  h2 { font-size: 12pt; color: #3F5B2E; margin: 22px 0 8px; }
+  table.resumo { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
+  table.resumo td { border: 1px solid #e3d9c8; padding: 6px 8px; text-align: center; width: 14.28%; vertical-align: top; }
+  table.resumo .n { font-size: 16pt; font-weight: bold; color: #2E2A24; display: block; }
+  table.resumo .r { font-size: 7.5pt; color: #5c5246; }
+  table.resumo td.destaque { background: #FAF3E8; border-color: #A8743A; }
+  .nota { font-size: 8.5pt; color: #5c5246; }
+  .ficha { border: 1px solid #e3d9c8; border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; page-break-inside: avoid; }
+  .ficha h3 { font-size: 11.5pt; margin: 0 0 2px; }
+  .ficha .num { font-size: 8.5pt; color: #6B4423; }
+  .grade { display: table; width: 100%; margin: 8px 0; }
+  .grade div { display: table-cell; width: 33%; padding-right: 8px; }
+  .rot { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; color: #8a7f70; }
+  ul { margin: 4px 0 0 0; padding-left: 16px; }
+  li { margin-bottom: 2px; }
+  .ok { color: #3F5B2E; }
+  .atencao { color: #A8743A; font-weight: bold; }
+  .decisao { margin-top: 10px; border-top: 1px dashed #c9bba5; padding-top: 8px; font-size: 9pt; }
+  .caixa { display: inline-block; width: 10px; height: 10px; border: 1px solid #2E2A24; margin: 0 4px 0 12px; vertical-align: -1px; }
+  .linha { display: inline-block; border-bottom: 1px solid #2E2A24; width: 55%; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">Clube do Café · comitê de admissão</div>
+  <h1>Relatório para a reunião{% if reuniao %} de {{ reuniao }}{% endif %}</h1>
+  <div class="meta">{{ numero }} · gerado por {{ gerado_por }} em {{ gerado_em }} · {{ fichas|length }} proposta(s) para decidir{% if com_anexos %} · com as cartas e documentos anexados ao fim{% endif %}</div>
+</header>
+
+<h2>Resumo das propostas por situação</h2>
+<table class="resumo"><tr>
+{% for rotulo, n in resumo %}<td{% if loop.index == 3 %} class="destaque"{% endif %}><span class="n">{{ n }}</span><span class="r">{{ rotulo }}</span></td>{% endfor %}
+</tr></table>
+<p class="nota">Contagem de todas as propostas no sistema no momento da geração. As da coluna em destaque são as desta reunião.</p>
+
+<h2>Propostas para decidir</h2>
+{% for f in fichas %}
+<div class="ficha">
+  <div class="num">{{ loop.index }}. {{ f.numero }} · enviada em {{ f.enviada }}</div>
+  <h3>{{ f.nome }}</h3>
+  <div class="grade">
+    <div><span class="rot">{{ f.tipo }}</span>{{ f.documento }}</div>
+    <div><span class="rot">Local</span>{{ f.local }}</div>
+    <div><span class="rot">Atuação</span>{{ f.atuacoes }}</div>
+  </div>
+  {% if f.assinam %}<div><span class="rot">Assinam pela empresa</span>{{ f.assinam|join(', ') }}</div>{% endif %}
+  <div style="margin-top:6px"><span class="rot">Proponentes</span>
+    <ul>{% for p in f.proponentes %}<li>{{ p.papel }}: {{ p.nome }} · {{ p.vinculo }} · carta anexada · assinou em {{ p.assinou }}</li>{% endfor %}</ul>
+  </div>
+  {% if f.diligencia %}<div style="margin-top:6px"><span class="rot">Diligência</span>Pedido: {{ f.diligencia[0] }}<br>Resposta: {{ f.diligencia[1] }}</div>{% endif %}
+  <div style="margin-top:6px"><span class="rot">Conferências automáticas</span>
+    <ul>{% for ok, texto in f.conferencias %}<li class="{{ 'ok' if ok else 'atencao' }}">{{ '✓' if ok else '⚠' }} {{ texto }}</li>{% endfor %}</ul>
+  </div>
+  {% if f.anexos %}<div style="margin-top:6px"><span class="rot">Anexos</span>{{ f.anexos|join(' · ') }}</div>{% endif %}
+  <div class="decisao">Decisão: <span class="caixa"></span>Aprovada <span class="caixa"></span>Recusada <span class="caixa"></span>Diligência &nbsp; Observações: <span class="linha"></span></div>
+</div>
+{% endfor %}
+</body>
+</html>

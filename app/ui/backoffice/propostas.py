@@ -1,6 +1,7 @@
 """Telas 12, 12b, 12c e 13: propostas de adesão no backoffice. O comitê decide fora; o backoffice materializa."""
 
 from datetime import UTC, date, datetime, timedelta
+from html import escape
 
 from fastapi import Response
 from fastapi.responses import RedirectResponse
@@ -11,21 +12,22 @@ from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta as S
 from app.domain.catalogos import ATUACOES
 from app.domain.formatos import formatar_documento, formatar_telefone
-from app.domain.models import Papel, PropostaAdesao, TipoPessoa, Usuario
-from app.services import adesao, emails, eventos
+from app.domain.models import AnexoProposta, Papel, PropostaAdesao, RelatorioComite, TipoPessoa, Usuario
+from app.services import adesao, comite, emails, eventos, visualizacao
 from app.services.adesao import DadosDecisao
-from app.services.erros import AcessoNegado, NaoEncontrado
-from app.ui.componentes import bloco, campo, notificar_erros
-from app.ui.tema import aviso_simulado, pagina, titulo_pagina, usuario_logado
+from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
+from app.ui.componentes import aviso, bloco, botao, cabecalho, campo, notificar_erros, vazio, visualizar
+from app.ui.tema import aviso_simulado, pagina, usuario_logado
 
-COR = {
-    S.AGUARDANDO_ASSINATURAS: 'grey-7',
-    S.ASSINATURA_RECUSADA: 'grey-5',
-    S.EXPIRADA: 'grey-5',
-    S.EM_FILA_COMITE: 'accent',
-    S.EM_DILIGENCIA: 'secondary',
-    S.APROVADA: 'primary',
-    S.RECUSADA: 'negative',
+# Selo de cada situação, nas cores do styleguide
+CLASSE = {
+    S.AGUARDANDO_ASSINATURAS: 'aguardando',
+    S.EM_DILIGENCIA: 'ocorrencia',
+    S.EM_FILA_COMITE: 'assinado',
+    S.APROVADA: 'registrado',
+    S.RECUSADA: 'cancelado',
+    S.ASSINATURA_RECUSADA: 'distratado',
+    S.EXPIRADA: 'rascunho',
 }
 
 
@@ -40,7 +42,7 @@ def _ha(momento) -> str:
 
 def selo(situacao: str):
     s = S(situacao)
-    ui.badge(dominio.ROTULO[s], color=COR[s]).classes('text-body2 q-px-sm')
+    ui.html(f'<span class="cc-selo {CLASSE[s]}">{escape(dominio.ROTULO[s])}</span>')
 
 
 def _vinculo(sig) -> str:
@@ -64,75 +66,64 @@ def _assinou(sig) -> tuple[str, str, str]:
     return 'schedule', 'grey-5', f'{papel}: {sig.nome} ainda não assinou'
 
 
-def _linha(icone: str, texto: str, classes: str = 'text-grey-8'):
-    with ui.row().classes('items-center no-wrap gap-1'):
-        ui.icon(icone, size='xs').classes('text-grey-6')
-        ui.label(texto).classes(f'text-caption {classes}')
+def _linha(icone: str, texto: str, classes: str = ''):
+    with ui.row().classes('items-center no-wrap gap-1 cc-kanban-linha'):
+        ui.icon(icone, size='16px')
+        ui.label(texto).classes(classes)
 
 
 def _cartao(p: PropostaAdesao):
     with (
-        ui.card()
-        .classes('w-full q-pa-sm cursor-pointer hover:shadow-md gap-1')
-        .props('flat bordered')
-        .on('click', lambda p=p: ui.navigate.to(f'/backoffice/propostas/{p.id}'))
+        ui.element('a')
+        .classes('cc-kanban-cartao')
+        .props(f'href="/backoffice/propostas/{p.id}" aria-label="{escape(p.numero or "")}: {escape(p.nome)}"')
     ):
-        ui.label(p.numero).classes('text-caption text-grey-7')
-        ui.label(p.nome).classes('text-body2 text-weight-medium leading-tight')
-        ui.label(f'{atuacoes(p)} · {local(p)}').classes('text-caption text-grey-8 leading-tight')
+        ui.label(p.numero).classes('cc-num')
+        ui.label(p.nome).classes('nome')
+        ui.label(f'{atuacoes(p)} · {local(p)}').classes('resumo')
         situacao = S(p.situacao)
         if situacao == S.AGUARDANDO_ASSINATURAS:
-            with ui.row().classes('items-center gap-1 q-mt-xs'):
+            with ui.row().classes('items-center gap-1'):
                 for sig in p.signatarios:
                     icone, cor, dica = _assinou(sig)
-                    ui.icon(icone, color=cor, size='sm').tooltip(dica)
+                    ui.icon(icone, color=cor, size='20px').tooltip(dica)
                 feitas = sum(1 for x in p.signatarios if x.assinado_em)
-                ui.label(f'{feitas} de {len(p.signatarios)}').classes('text-caption text-grey-8 q-ml-xs')
+                ui.label(f'{feitas} de {len(p.signatarios)}').classes('cc-kanban-linha q-ml-xs')
             perto = p.assinaturas_vencem_em - datetime.now(UTC) < timedelta(days=1)
-            _linha('event', f'Link vence {_hora(p.assinaturas_vencem_em)}',
-                   'text-negative text-weight-medium' if perto else 'text-grey-8')  # fmt: skip
+            _linha(
+                'event',
+                f'Link vence {_hora(p.assinaturas_vencem_em)}',
+                'text-negative text-weight-bold' if perto else '',
+            )
         elif situacao == S.EM_DILIGENCIA:
-            ui.label(p.diligencia_pedido or '').classes('text-caption text-secondary ellipsis-2-lines q-mt-xs')
+            ui.label(p.diligencia_pedido or '').classes('resumo ellipsis-2-lines')
             _linha('hourglass_empty', f'Pedido {_ha(p.atualizado_em)}')
         elif situacao == S.EM_FILA_COMITE:
             _linha('group', f'Proponentes: {_proponentes(p)}')
             _linha('schedule', f'Entrou na fila {_ha(p.atualizado_em)}')
         elif situacao in (S.APROVADA, S.RECUSADA):
-            with ui.row().classes('items-center gap-2 q-mt-xs'):
+            with ui.row().classes('items-center gap-2'):
                 selo(p.situacao)
                 if p.reuniao_data:
-                    ui.label(f'reunião {p.reuniao_data:%d/%m}').classes('text-caption text-grey-8')
+                    ui.label(f'reunião {p.reuniao_data:%d/%m}').classes('cc-kanban-linha')
         else:
-            _linha('block', dominio.ROTULO[situacao], 'text-grey-7')
-            _linha('event', _hora(p.atualizado_em), 'text-grey-7')
+            _linha('block', dominio.ROTULO[situacao])
+            _linha('event', _hora(p.atualizado_em))
 
 
 def _coluna(numero: int | None, titulo: str, explicacao: str, propostas: list[PropostaAdesao], destaque: bool = False):
     """Uma etapa do pipeline. Sem número, é a saída lateral (não seguiram)."""
-    fundo = 'bg-orange-1' if destaque else ('bg-grey-2' if numero else 'bg-transparent')
-    # Mesma borda em todas (transparente nas etapas), para as trilhas terem a mesma largura útil
-    borda = '1px solid transparent' if numero else '1px dashed #bdbdbd'
-    # A trilha desce até perto do fim da tela, mesmo vazia
-    with (
-        ui.column()
-        .classes(f'{fundo} rounded-borders q-pa-sm gap-2 no-wrap')
-        .style(f'border: {borda}; min-height: max(480px, calc(100vh - 230px))')
-    ):
-        with ui.row().classes('w-full items-center no-wrap gap-2').style('min-height: 22px'):
+    tipo = 'destaque' if destaque else ('' if numero else 'lateral')
+    with ui.element('section').classes(f'cc-kanban-coluna {tipo}').props(f'aria-label="{escape(titulo)}"'):
+        with ui.row().classes('w-full items-center no-wrap gap-2'):
             if numero:
-                cor = 'accent' if destaque else 'primary'
-                ui.label(str(numero)).classes(
-                    f'bg-{cor} text-white text-caption text-weight-bold rounded-full flex flex-center'
-                ).style('width: 22px; height: 22px; flex: none')
-            ui.label(titulo).classes(
-                f'text-subtitle2 text-weight-bold {"text-primary" if numero else "text-grey-7"} leading-tight'
-            )
+                ui.label(str(numero)).classes('cc-kanban-numero')
+            ui.label(titulo).classes('cc-kanban-titulo')
             ui.space()
-            ui.badge(str(len(propostas)), color='accent' if destaque and propostas else 'grey-6')
-        # Altura fixa: os cartões começam na mesma linha em todas as colunas
-        ui.label(explicacao).classes('text-caption text-grey-7 leading-tight').style('min-height: 2.6em')
+            ui.label(str(len(propostas))).classes('cc-kanban-total')
+        ui.label(explicacao).classes('cc-kanban-explicacao')
         if not propostas:
-            ui.label('Nenhuma.').classes('text-caption text-grey-5 q-pa-sm')
+            ui.label('Nenhuma.').classes('cc-kanban-linha q-pa-sm')
         for p in propostas:
             _cartao(p)
 
@@ -141,19 +132,21 @@ def _coluna(numero: int | None, titulo: str, explicacao: str, propostas: list[Pr
 def fila(operador: Usuario):
     with sessao() as s:
         todas = adesao.listar(s, operador)
+        relatorios = comite.listar(s, operador)
     por = {situacao: [p for p in todas if p.situacao == situacao] for situacao in S}
     limite = datetime.now(UTC) - timedelta(days=30)
+    prontas = len(por[S.EM_FILA_COMITE])
 
-    with ui.row().classes('w-full items-end justify-between'):
-        titulo_pagina(
-            'Propostas de adesão',
-            'O comitê de admissão decide na reunião semanal; esta tela organiza o que ele precisa ver e registra a '
-            'decisão depois.',
-        )
-        prontas = len(por[S.EM_FILA_COMITE])
-        ui.button(f'Relatório para a reunião ({prontas})', icon='print',
-                  on_click=lambda: ui.navigate.to('/backoffice/propostas/relatorio')).props(
-            'unelevated no-caps' + ('' if prontas else ' disable'))  # fmt: skip
+    acoes = cabecalho(
+        'Propostas de adesão',
+        'O comitê de admissão decide na reunião semanal; esta tela organiza o que ele precisa ver e registra a '
+        'decisão depois.',
+    )
+    with acoes:
+        b = botao(f'Gerar relatório do comitê ({prontas})', lambda: dialogo_relatorio(operador), icone_nome='print')
+        if not prontas:
+            b.disable()
+            b.tooltip('Nenhuma proposta pronta para o comitê')
 
     nao_seguiram = sorted(por[S.ASSINATURA_RECUSADA] + por[S.EXPIRADA], key=lambda p: p.atualizado_em, reverse=True)
     decididas = sorted(
@@ -161,12 +154,7 @@ def fila(operador: Usuario):
         key=lambda p: p.decidido_em,
         reverse=True,
     )
-    # Grid de 5 trilhas iguais; abaixo de 5 x 220px, rola para o lado
-    with (
-        ui.element('div')
-        .classes('w-full overflow-x-auto q-pb-sm')
-        .style('display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px')
-    ):
+    with ui.element('div').classes('cc-kanban w-full'):
         _coluna(1, 'Assinaturas', 'Candidato (na empresa, todos os que assinam por ela) e 2 proponentes, pelo link do e-mail.',
                 por[S.AGUARDANDO_ASSINATURAS])  # fmt: skip
         _coluna(2, 'Em diligência', 'O comitê pediu mais informações. Com a resposta, volta para a etapa 3.',
@@ -176,45 +164,146 @@ def fila(operador: Usuario):
         _coluna(4, 'Decididas', 'Últimos 30 dias. A aprovada vira conta de membro.', decididas)
         _coluna(None, 'Não seguiram', 'Proponente recusou ou o link venceu. Pode haver nova proposta.', nao_seguiram)
 
+    historico_relatorios(operador, relatorios)
+
+
+def historico_relatorios(operador: Usuario, relatorios: list[RelatorioComite]):
+    with bloco('Relatórios do comitê', subtitulo='Cada relatório gerado fica guardado, com o PDF como saiu.'):
+        if not relatorios:
+            vazio('Nenhum relatório gerado ainda. Gere o primeiro antes da reunião.')
+            return
+        with ui.element('div').classes('cc-lista w-full'):
+            for r in relatorios:
+                with ui.element('div').classes('cc-lista-item'):
+                    ui.icon('picture_as_pdf', color='primary', size='24px')
+                    with ui.column().classes('col gap-0'):
+                        reuniao = f' · reunião de {r.reuniao_data:%d/%m/%Y}' if r.reuniao_data else ''
+                        ui.label(f'{r.numero}{reuniao}').classes('text-weight-bold')
+                        n = len(r.propostas)
+                        detalhes = (f'{n} proposta{"s" if n != 1 else ""} · {r.paginas} página{"s" if r.paginas != 1 else ""}'
+                                    f'{" · com anexos" if r.com_anexos else ""} · {r.gerado_por.nome}, {_hora(r.gerado_em)}')  # fmt: skip
+                        ui.label(detalhes).classes('text-caption text-grey-8')
+                        if r.anexos_fora:
+                            ui.label('Fora do PDF: ' + '; '.join(r.anexos_fora)).classes('text-caption text-accent')
+                    botao('Ver', lambda r=r: ver_relatorio(operador, r.id), tipo='texto', icone_nome='visibility',
+                          compacto=True)  # fmt: skip
+
+
+def ver_relatorio(operador: Usuario, relatorio_id: int):
+    with sessao() as s:
+        r = comite.obter(s, operador, relatorio_id)
+        numero, total = r.numero, visualizacao.numero_de_paginas(r.pdf)
+    imagens = [f'/backoffice/comite/{relatorio_id}/pagina/{i}' for i in range(1, total + 1)]
+    return visualizar(f'Relatório {numero}', imagens, f'/backoffice/comite/{relatorio_id}/pdf?baixar=1')
+
+
+def dialogo_relatorio(operador: Usuario):
+    """Gera o relatório da reunião. Se nada mudou desde o último, pergunta antes de gerar outro igual."""
+    with sessao() as s:
+        previa = comite.preparar(s, operador, com_anexos=True)
+        nomes = [f'{p.numero} — {p.nome}' for p in previa.propostas]
+        anexos = sum(len(p.anexos) for p in previa.propostas)
+    pagina_atual = ui.context.slot.parent  # o visualizador abre na página, não dentro deste diálogo
+
+    def abrir(relatorio_id: int):
+        dialogo.close()
+        with pagina_atual:
+            ver_relatorio(operador, relatorio_id).on('hide', ui.navigate.reload)
+
+    with ui.dialog() as dialogo, ui.card().classes('w-full cc-pilha').style('max-width: 560px'):
+        ui.label('Gerar relatório do comitê').classes('text-h6')
+        ui.label(f'{len(nomes)} proposta{"s" if len(nomes) != 1 else ""} pronta{"s" if len(nomes) != 1 else ""} '
+                 'para a reunião:').classes('text-body2')  # fmt: skip
+        with ui.column().classes('gap-0 q-pl-sm'):
+            for nome in nomes:
+                ui.label(f'• {nome}').classes('text-body2')
+        data = ui.input('Data da reunião (opcional)').props('outlined type=date stack-label').classes('w-full')
+        com_anexos = ui.checkbox(f'Juntar as cartas e documentos no mesmo PDF ({anexos} anexo{"s" if anexos != 1 else ""}), '
+                                 'para imprimir', value=True)  # fmt: skip
+        ui.label(
+            'O PDF traz o resumo por situação e uma ficha por proposta, com espaço para anotar a decisão.'
+        ).classes('text-caption text-grey-7')
+        repetido = ui.column().classes('w-full gap-2')
+
+        def gerar(repetir: bool = False):
+            try:
+                with sessao() as s:
+                    r = comite.gerar(
+                        s, operador, date.fromisoformat(data.value) if data.value else None,
+                        com_anexos=com_anexos.value, repetir=repetir,
+                    )  # fmt: skip
+                    relatorio_id = r.id
+            except comite.RelatorioIdentico as e:
+                anterior = e
+                repetido.clear()
+                with repetido:
+                    aviso(
+                        'Nada mudou desde o último relatório',
+                        f'O {anterior.numero}, gerado em {_hora(anterior.gerado_em)}, tem exatamente as mesmas '
+                        'propostas, na mesma versão. Quer abrir esse ou gerar outro igual?',
+                        tom='atencao',
+                    )
+                    with ui.row().classes('w-full justify-end gap-2'):
+                        botao(f'Abrir o {anterior.numero}', lambda: abrir(anterior.id),
+                              tipo='secundario', compacto=True)  # fmt: skip
+                        botao('Gerar outro igual', lambda: gerar(repetir=True), tipo='texto', compacto=True)
+                return
+            except ErroDeNegocio as e:
+                ui.notify(str(e), type='negative')
+                return
+            ui.notify('Relatório gerado e guardado.', type='positive')
+            abrir(relatorio_id)
+
+        with ui.row().classes('w-full justify-end gap-2'):
+            botao('Voltar', dialogo.close, tipo='texto')
+            botao('Gerar PDF', gerar, icone_nome='picture_as_pdf')
+    dialogo.open()
+
 
 # Registrada antes de /backoffice/propostas/{proposta_id}, que capturaria "relatorio"
-@pagina('/backoffice/propostas/relatorio', Papel.OPERADOR, 'Relatório do comitê')
-def relatorio(operador: Usuario):
-    """Tela 12b: para imprimir e levar à reunião semanal."""
-    with sessao() as s:
-        prontas = [
-            adesao.obter(s, operador, p.id) for p in adesao.listar(s, operador) if p.situacao == S.EM_FILA_COMITE
-        ]
-        checagens = {p.id: adesao.conferencias(s, p) for p in prontas}
-    with ui.row().classes('w-full items-end justify-between'):
-        titulo_pagina(
-            'Relatório para a reunião do comitê de admissão',
-            f'{len(prontas)} proposta(s) prontas · gerado por {operador.nome} em {datetime.now():%d/%m/%Y %H:%M}',
-        )
-        ui.button('Imprimir', icon='print', on_click=lambda: ui.run_javascript('window.print()')).props(
-            'unelevated no-caps'
-        ).classes('nao-imprimir')
-    for i, p in enumerate(prontas, start=1):
-        with bloco(f'{i}. {p.numero} — {p.nome}'):
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'):
-                campo('Local', local(p))
-                campo('Atuação', atuacoes(p))
-            if p.tipo_pessoa == TipoPessoa.PJ:
-                assinam = ', '.join(f'{c.nome} ({c.funcao.lower()})' for c in p.candidatos())
-                ui.label(f'Assinam pela empresa: {assinam}').classes('text-body2')
-            for sig in p.proponentes():
-                ui.label(f'{dominio.PAPEIS[sig.papel]}: {sig.nome} · {_vinculo(sig)} · carta anexada · '
-                         f'assinou em {_hora(sig.assinado_em)}').classes('text-body2')  # fmt: skip
-            if p.diligencia_resposta:
-                ui.label(f'Diligência: {p.diligencia_pedido} → {p.diligencia_resposta}').classes('text-body2')
-            for ok, texto in checagens[p.id]:
-                ui.label(('✓ ' if ok else '⚠ ') + texto).classes(
-                    'text-caption ' + ('text-grey-8' if ok else 'text-accent')
-                )
+@app.get('/backoffice/propostas/relatorio')
+def relatorio_antigo():
+    return RedirectResponse('/backoffice/propostas')
+
+
+def _operador():
+    usuario = usuario_logado()
+    return usuario if usuario is not None and usuario.papel == Papel.OPERADOR else None
+
+
+@app.get('/backoffice/comite/{relatorio_id}/pdf')
+def pdf_relatorio(relatorio_id: int, baixar: int = 0):
+    operador = _operador()
+    if operador is None:
+        return RedirectResponse('/login')
+    try:
+        with sessao() as s:
+            r = comite.obter(s, operador, relatorio_id)
+            pdf, numero = r.pdf, r.numero
+    except NaoEncontrado:
+        return Response('Relatório não encontrado.', status_code=404)
+    modo = 'attachment' if baixar else 'inline'
+    return Response(pdf, media_type='application/pdf',
+                    headers={'Content-Disposition': f'{modo}; filename="{numero}.pdf"'})  # fmt: skip
+
+
+@app.get('/backoffice/comite/{relatorio_id}/pagina/{n}')
+def pagina_relatorio(relatorio_id: int, n: int):
+    operador = _operador()
+    if operador is None:
+        return Response(status_code=401)
+    try:
+        with sessao() as s:
+            imagens = visualizacao.paginas(comite.obter(s, operador, relatorio_id).pdf)
+    except NaoEncontrado:
+        return Response('Relatório não encontrado.', status_code=404)
+    if not 1 <= n <= len(imagens):
+        return Response('Página não encontrada.', status_code=404)
+    return Response(imagens[n - 1], media_type='image/png', headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @app.get('/backoffice/anexos/{anexo_id}')
-def baixar_anexo(anexo_id: int):
+def baixar_anexo(anexo_id: int, baixar: int = 0):
     usuario = usuario_logado()
     if usuario is None:
         return RedirectResponse('/login')
@@ -223,10 +312,46 @@ def baixar_anexo(anexo_id: int):
             anexo = adesao.anexo_para_backoffice(s, usuario, anexo_id)
     except (NaoEncontrado, AcessoNegado):
         return Response('Arquivo não encontrado.', status_code=404)
+    modo = 'attachment' if baixar else 'inline'
     return Response(
         anexo.conteudo, media_type=anexo.content_type,
-        headers={'Content-Disposition': f'inline; filename="{anexo.nome_arquivo}"'},
+        headers={'Content-Disposition': f'{modo}; filename="{anexo.nome_arquivo}"'},
     )  # fmt: skip
+
+
+@app.get('/backoffice/anexos/{anexo_id}/pagina/{n}')
+def pagina_anexo(anexo_id: int, n: int):
+    """Uma página do anexo como imagem (PDF renderizado no servidor; JPG e PNG vão como estão)."""
+    usuario = usuario_logado()
+    if usuario is None:
+        return Response(status_code=401)
+    try:
+        with sessao() as s:
+            anexo = adesao.anexo_para_backoffice(s, usuario, anexo_id)
+    except (NaoEncontrado, AcessoNegado):
+        return Response('Arquivo não encontrado.', status_code=404)
+    if anexo.content_type != 'application/pdf':
+        return Response(anexo.conteudo, media_type=anexo.content_type) if n == 1 else Response(status_code=404)
+    imagens = visualizacao.paginas(anexo.conteudo)
+    if not 1 <= n <= len(imagens):
+        return Response('Página não encontrada.', status_code=404)
+    return Response(imagens[n - 1], media_type='image/png', headers={'Cache-Control': 'private, max-age=3600'})
+
+
+def ver_anexo(operador: Usuario, anexo: AnexoProposta):
+    """Abre o anexo na própria tela, sem baixar."""
+    total = 1
+    if anexo.content_type == 'application/pdf':
+        with sessao() as s:
+            completo = adesao.anexo_para_backoffice(s, operador, anexo.id)
+            try:
+                total = visualizacao.numero_de_paginas(completo.conteudo)
+            except Exception:  # noqa: BLE001 — PDF que não abre: oferece só o download
+                ui.notify('Este PDF não abre na tela. Baixe o arquivo para ver.', type='warning')
+                ui.navigate.to(f'/backoffice/anexos/{anexo.id}?baixar=1', new_tab=True)
+                return
+    visualizar(anexo.nome_arquivo, [f'/backoffice/anexos/{anexo.id}/pagina/{i}' for i in range(1, total + 1)],
+               f'/backoffice/anexos/{anexo.id}?baixar=1')  # fmt: skip
 
 
 def atuacoes(p: PropostaAdesao) -> str:
@@ -258,7 +383,7 @@ def dados_candidato(p: PropostaAdesao):
             campo('Preenchida por', f'{p.corretor_nome} (corretor), {p.corretor_email}')
 
 
-def proponentes(p: PropostaAdesao, com_links: bool = True):
+def proponentes(p: PropostaAdesao, operador: Usuario):
     with bloco('Assinaturas e proponentes'):
         for sig in p.signatarios:
             carta = next((a for a in p.anexos if a.signatario_id == sig.id), None)
@@ -279,10 +404,9 @@ def proponentes(p: PropostaAdesao, com_links: bool = True):
                         ui.label(f'Recusou em {_hora(sig.recusado_em)}').classes('text-caption text-negative')
                     else:
                         ui.label('Assinatura pendente').classes('text-caption text-grey-7')
-                    if carta and com_links:
-                        ui.link(f'Carta: {carta.nome_arquivo}', f'/backoffice/anexos/{carta.id}', new_tab=True).classes(
-                            'text-caption'
-                        )
+                    if carta:
+                        botao(f'Ver a carta ({carta.nome_arquivo})', lambda c=carta: ver_anexo(operador, c),
+                              tipo='texto', icone_nome='visibility', compacto=True)  # fmt: skip
 
 
 @pagina('/backoffice/propostas/{proposta_id}', Papel.OPERADOR, 'Proposta de adesão')
@@ -294,28 +418,23 @@ def detalhe(operador: Usuario, proposta_id: int):
             historico = eventos.da_entidade(s, operador, 'proposta', proposta_id)
             enviados = emails.da_proposta(s, proposta_id)
     except NaoEncontrado:
-        titulo_pagina('Proposta não encontrada')
+        cabecalho('Proposta não encontrada', trilha=[('Propostas de adesão', '/backoffice/propostas')])
         return
 
-    with ui.row().classes('w-full items-center gap-2'):
-        ui.link('Propostas de adesão', '/backoffice/propostas').classes('text-primary')
-        ui.label('›').classes('text-grey-6')
-        ui.label(p.numero).classes('text-grey-8')
-    with ui.row().classes('w-full items-center justify-between'):
-        titulo_pagina(p.nome, f'Proposta {p.numero} · recebida em {_hora(p.criado_em)}')
+    acoes = cabecalho(p.nome, f'Proposta {p.numero} · recebida em {_hora(p.criado_em)}',
+                      trilha=[('Propostas de adesão', '/backoffice/propostas'), (p.numero, None)])  # fmt: skip
+    with acoes:
         selo(p.situacao)
 
     if p.situacao == S.EM_FILA_COMITE:
         with bloco('Próximo passo'):
             ui.label('A decisão de mérito é do comitê, na reunião semanal. Antes dela, o backoffice pode pedir mais '
                      'dados ao candidato; depois, registra o que o comitê decidiu.')  # fmt: skip
-            with ui.row().classes('w-full justify-end'):
-                ui.button(
-                    'Pedir diligência', icon='help_outline', on_click=lambda: dialogo_diligencia(operador, p.id)
-                ).props('flat no-caps')
-                ui.button('Registrar a decisão do comitê', icon='gavel',
-                          on_click=lambda: ui.navigate.to(f'/backoffice/propostas/{p.id}/decisao')).props(
-                    'unelevated no-caps')  # fmt: skip
+            with ui.row().classes('w-full justify-end gap-2'):
+                botao('Pedir diligência', lambda: dialogo_diligencia(operador, p.id), tipo='texto',
+                      icone_nome='help_outline')  # fmt: skip
+                botao('Registrar a decisão do comitê', lambda: ui.navigate.to(f'/backoffice/propostas/{p.id}/decisao'),
+                      icone_nome='gavel')  # fmt: skip
 
     if p.situacao in (S.APROVADA, S.RECUSADA):
         with bloco('Decisão do comitê'), ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'):
@@ -339,7 +458,7 @@ def detalhe(operador: Usuario, proposta_id: int):
                 ui.label(texto).classes('text-body2')
 
     dados_candidato(p)
-    proponentes(p)
+    proponentes(p, operador)
 
     if p.diligencia_pedido:
         with bloco('Diligência'):
@@ -353,7 +472,13 @@ def detalhe(operador: Usuario, proposta_id: int):
         with bloco('Outros documentos'):
             for a in outros:
                 origem = 'resposta à diligência' if a.tipo == 'diligencia' else 'enviado com a proposta'
-                ui.link(f'{a.nome_arquivo} ({origem})', f'/backoffice/anexos/{a.id}', new_tab=True)
+                botao(
+                    f'{a.nome_arquivo} ({origem})',
+                    lambda a=a: ver_anexo(operador, a),
+                    tipo='texto',
+                    icone_nome='visibility',
+                    compacto=True,
+                )
 
     with bloco('E-mails enviados (simulado)'):
         aviso_simulado(
@@ -397,9 +522,9 @@ def dialogo_diligencia(operador: Usuario, proposta_id: int):
                 ui.notify('Diligência pedida.', type='positive')
                 ui.navigate.reload()
 
-        with ui.row().classes('w-full justify-end'):
-            ui.button('Voltar', on_click=dialogo.close).props('flat no-caps')
-            ui.button('Enviar pedido', on_click=enviar).props('unelevated no-caps')
+        with ui.row().classes('w-full justify-end gap-2'):
+            botao('Voltar', dialogo.close, tipo='texto')
+            botao('Enviar pedido', enviar)
     dialogo.open()
 
 
@@ -410,22 +535,18 @@ def decisao(operador: Usuario, proposta_id: int):
         with sessao() as s:
             p = adesao.obter(s, operador, proposta_id)
     except NaoEncontrado:
-        titulo_pagina('Proposta não encontrada')
+        cabecalho('Proposta não encontrada', trilha=[('Propostas de adesão', '/backoffice/propostas')])
         return
-    with ui.row().classes('w-full items-center gap-2'):
-        ui.link('Propostas de adesão', '/backoffice/propostas').classes('text-primary')
-        ui.label('›').classes('text-grey-6')
-        ui.link(p.numero, f'/backoffice/propostas/{p.id}').classes('text-primary')
-        ui.label('›').classes('text-grey-6')
-        ui.label('Registrar decisão').classes('text-grey-8')
-    titulo_pagina('Registrar a decisão do comitê', f'{p.numero} · {p.nome}')
+    cabecalho('Registrar a decisão do comitê', f'{p.numero} · {p.nome}',
+              trilha=[('Propostas de adesão', '/backoffice/propostas'), (p.numero, f'/backoffice/propostas/{p.id}'),
+                      ('Registrar decisão', None)])  # fmt: skip
     if p.situacao != S.EM_FILA_COMITE:
         ui.label(f'Esta proposta está em "{dominio.ROTULO[S(p.situacao)]}" e não aceita decisão agora.')
         return
     aviso_simulado('Esta tela materializa uma decisão já tomada pelo comitê na reunião. A referência à reunião é '
                    'obrigatória.')  # fmt: skip
 
-    with ui.card().classes('w-full'):
+    with bloco():
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             data = ui.input('Data da reunião', value=date.today().isoformat()).props('outlined type=date')
             presentes = ui.input('Presentes').props('outlined')
@@ -454,8 +575,6 @@ def decisao(operador: Usuario, proposta_id: int):
                 ui.notify('Decisão registrada.', type='positive')
                 ui.navigate.to(f'/backoffice/propostas/{proposta_id}')
 
-        with ui.row().classes('w-full justify-end'):
-            ui.button('Voltar', on_click=lambda: ui.navigate.to(f'/backoffice/propostas/{proposta_id}')).props(
-                'flat no-caps'
-            )
-            ui.button('Materializar decisão', icon='gavel', on_click=materializar).props('unelevated no-caps')
+        with ui.row().classes('w-full justify-end gap-2'):
+            botao('Voltar', lambda: ui.navigate.to(f'/backoffice/propostas/{proposta_id}'), tipo='texto')
+            botao('Materializar decisão', materializar, icone_nome='gavel')
