@@ -44,6 +44,9 @@ CERTIFICADOS = {
     'paulo': ('AC Soluti Múltipla v5', 'nuvem'),
 }
 
+# Quem não cadastrou celular: o código de assinatura só vai por e-mail
+SEM_CELULAR = {'bruno', 'helena'}
+
 # Membros: a parte do contrato. Vínculos: (pessoa, função, assina, administra).
 # Habilitações (decisão de 15/12/2026): só quem produz emite CPR, e só com o imóvel e a matrícula no cadastro
 MEMBROS = [
@@ -206,6 +209,8 @@ def main():
                     emissor, tipo = CERTIFICADOS[apelido]
                     pessoa.certificado_emissor, pessoa.certificado_tipo = emissor, tipo
                     pessoa.certificado_validade = date(agora.year + 1 + len(apelido) % 2, 1 + len(apelido) % 12, 28)
+                if apelido not in SEM_CELULAR:
+                    pessoa.celular = f'3599{cpf[-7:]}'  # para o código por WhatsApp (simulado)
                 s.add(pessoa)
             pessoas[apelido] = pessoa
 

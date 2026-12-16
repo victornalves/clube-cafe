@@ -138,7 +138,8 @@ def gerar_envelope(s: Session, usuario: Usuario, registro_id: int) -> list[str]:
     return []
 
 
-def assinar(s: Session, usuario: Usuario, registro_id: int) -> Registro:
+def assinar(s: Session, usuario: Usuario, registro_id: int, evidencias: dict | None = None) -> Registro:
+    """`evidencias`: como a pessoa se identificou (código e certificado), vindo de services.assinatura."""
     registro = registros.obter(s, usuario, registro_id)
     envelope = atual(registro)
     if registro.estado != Estado.AGUARDANDO_ASSINATURAS or envelope is None:
@@ -156,8 +157,10 @@ def assinar(s: Session, usuario: Usuario, registro_id: int) -> Registro:
     documentos_assinados = {d.tipo.value: d.sha256 for d in envelope.documentos if d.tipo in assinatura.documentos}
     eventos.registrar(
         s, autor=usuario, tipo='assinatura', entidade='registro', entidade_id=registro.id,
-        descricao=f'{assinatura.nome_assinante} assinou{pela} (assinatura simulada)',
-        dados={'envelope': envelope.versao, 'papel': assinatura.papel.value, 'documentos': documentos_assinados},
+        descricao=f'{assinatura.nome_assinante} assinou{pela}'
+        + (f' com código por {evidencias["canal_rotulo"]} e e-CPF (simulado)' if evidencias else ' (assinatura simulada)'),
+        dados={'envelope': envelope.versao, 'papel': assinatura.papel.value, 'documentos': documentos_assinados,
+               **({'evidencias': evidencias} if evidencias else {})},
     )  # fmt: skip
 
     if not envelope.pendentes():

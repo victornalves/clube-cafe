@@ -180,7 +180,7 @@ def test_partes_recebem_email_para_assinar_e_quando_assinado(s, partes):
     para = {e.para_email: e for e in pedidos}
     # Todas as partes, inclusive quem criou (o vendedor)
     assert set(para) == {partes[q].usuario.email for q in ('vendedor', 'comprador', 'corretor')}
-    assert all(e.link == f'/registros/{r.id}' and e.assunto == f'Assine o registro {r.numero}' for e in pedidos)
+    assert all(e.link == f'/registros/{r.id}/assinar' and e.assunto == f'Assine o registro {r.numero}' for e in pedidos)
     assert para[partes['vendedor'].usuario.email].corpo.startswith('Você gerou')
     assert 'assina o contrato e a CPR' in para[partes['comprador'].usuario.email].corpo
     assert 'assina o contrato como corretor' in para[partes['corretor'].usuario.email].corpo

@@ -18,9 +18,9 @@ from app.domain.models import (
     TipoPessoa,
     Usuario,
 )
-from app.services import documentos, envelopes, membros, registros
+from app.services import documentos, envelopes, membros, registros, visualizacao
 from app.services.erros import NaoEncontrado
-from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado
+from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado, visualizar
 from app.ui.membro.liquidacao import COM_REGISTRO
 from app.ui.membro.liquidacao import painel as painel_liquidacao
 from app.ui.membro.pedidos import blocos as blocos_pedidos
@@ -35,7 +35,7 @@ NOME_DOCUMENTO = {TipoDocumento.CONTRATO: 'Contrato', TipoDocumento.CPR: 'CPR'}
 
 
 @app.get('/documentos/{documento_id}')
-def baixar_documento(documento_id: int):
+def baixar_documento(documento_id: int, baixar: int = 0):
     usuario = usuario_logado()
     if usuario is None:
         return RedirectResponse('/login')
@@ -45,8 +45,34 @@ def baixar_documento(documento_id: int):
     except NaoEncontrado:
         return Response('Documento não encontrado.', status_code=404)
     return Response(
-        documento.pdf, media_type='application/pdf', headers={'Content-Disposition': f'inline; filename="{nome}"'}
-    )
+        documento.pdf, media_type='application/pdf',
+        headers={'Content-Disposition': f'{"attachment" if baixar else "inline"}; filename="{nome}"'},
+    )  # fmt: skip
+
+
+@app.get('/documentos/{documento_id}/pagina/{n}')
+def pagina_documento(documento_id: int, n: int):
+    """Uma página do documento como imagem, para ver na tela sem baixar."""
+    usuario = usuario_logado()
+    if usuario is None:
+        return Response(status_code=401)
+    try:
+        with sessao() as s:
+            documento, _ = documentos.obter_pdf(s, usuario, documento_id)
+            imagens = visualizacao.paginas(documento.pdf)
+    except NaoEncontrado:
+        return Response('Documento não encontrado.', status_code=404)
+    if not 1 <= n <= len(imagens):
+        return Response('Página não encontrada.', status_code=404)
+    return Response(imagens[n - 1], media_type='image/png', headers={'Cache-Control': 'private, max-age=3600'})
+
+
+def ver_documento(usuario: Usuario, documento_id: int, titulo: str):
+    with sessao() as s:
+        documento, _ = documentos.obter_pdf(s, usuario, documento_id)
+        total = visualizacao.numero_de_paginas(documento.pdf)
+    visualizar(titulo, [f'/documentos/{documento_id}/pagina/{i}' for i in range(1, total + 1)],
+               f'/documentos/{documento_id}?baixar=1')  # fmt: skip
 
 
 def hora(momento: datetime) -> str:
@@ -59,13 +85,16 @@ def _assinatura_label(a: Assinatura) -> str:
     return f'{a.nome_assinante}{pela} · {PAPEL[a.papel]} · assina {docs}'
 
 
-def documentos_envelope(envelope: Envelope):
+def documentos_envelope(envelope: Envelope, usuario: Usuario | None = None):
     with ui.row().classes('gap-2'):
         for d in envelope.documentos:
+            nome = 'Contrato' if d.tipo == TipoDocumento.CONTRATO else 'CPR'
             ui.button(
-                f'Abrir {"contrato" if d.tipo == TipoDocumento.CONTRATO else "CPR"} (PDF)',
-                icon='picture_as_pdf',
-                on_click=lambda d=d: ui.navigate.to(f'/documentos/{d.id}', new_tab=True),
+                f'Ver {nome.lower()}',
+                icon='visibility',
+                on_click=lambda d=d, nome=nome: visualizar(
+                    f'/documentos/{d.id}', f'{nome} · envelope {envelope.versao}'
+                ),
             ).props('outline no-caps color=secondary')
 
 
@@ -110,29 +139,6 @@ def _acao(usuario: Usuario, registro: Registro, fn, sucesso: str):
         ui.navigate.reload()
 
 
-def _confirmar_assinatura(usuario: Usuario, registro: Registro, minha: Assinatura):
-    with ui.dialog() as dialogo, ui.card().classes('max-w-lg'):
-        ui.label('Assinar o envelope').classes('text-h6')
-        docs = ' e a '.join(NOME_DOCUMENTO[t] for t in minha.documentos)
-        ui.label(f'Você vai assinar o {docs} do registro {registro.numero}, como {PAPEL[minha.papel].lower()}.')
-        with ui.card().classes('w-full bg-orange-1 q-pa-sm').props('flat'):
-            ui.label(
-                'Assinatura simulada. Na versão final, este passo abre o aplicativo do seu certificado digital '
-                '(token, nuvem ou arquivo A1) e você volta para cá depois de confirmar.'
-            ).classes('text-body2 text-secondary')
-        with ui.row().classes('w-full justify-end'):
-            ui.button('Voltar', on_click=dialogo.close).props('flat no-caps')
-            ui.button(
-                'Assinar (simulado)',
-                icon='draw',
-                on_click=lambda: (
-                    dialogo.close(),
-                    _acao(usuario, registro, envelopes.assinar, 'Assinatura registrada.'),
-                ),
-            ).props('unelevated no-caps')
-    dialogo.open()
-
-
 def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
     envelope = envelopes.atual(registro)
     autor = registro.autor_id == usuario.id
@@ -158,7 +164,9 @@ def _painel_envelope(usuario: Usuario, registro: Registro, eu_id: int):
                 ui.space()
                 if minha:
                     ui.button(
-                        'Assinar', icon='draw', on_click=lambda: _confirmar_assinatura(usuario, registro, minha)
+                        'Revisar e assinar',
+                        icon='draw',
+                        on_click=lambda: ui.navigate.to(f'/registros/{registro.id}/assinar'),
                     ).props('unelevated no-caps size=lg')
                 elif assino:
                     ui.label('Sua parte está feita. Aguardando as outras assinaturas.').classes('text-grey-8')

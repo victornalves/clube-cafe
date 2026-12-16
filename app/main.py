@@ -19,11 +19,12 @@ from app.ui.backoffice import (  # noqa: F401
 from app.ui.backoffice import armazens as backoffice_armazens  # noqa: F401
 from app.ui.backoffice import membros as backoffice_membros  # noqa: F401
 from app.ui.backoffice import registros as backoffice_registros  # noqa: F401
-from app.ui.membro import paginas as membro  # noqa: F401
 from app.ui.membro import (
+    assinar,  # noqa: F401
     registro,  # noqa: F401
     termos,  # noqa: F401
 )
+from app.ui.membro import paginas as membro  # noqa: F401
 from app.ui.publico import adesao as publico_adesao  # noqa: F401
 
 STATIC = Path(__file__).parent / 'static'

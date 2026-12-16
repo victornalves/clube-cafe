@@ -91,8 +91,7 @@ def botao(
 ) -> ui.button:
     """Botão do styleguide; com `acao`, mostra o carregando enquanto ela roda."""
     b = ui.button(texto, icon=icone_nome).props(ESTILO_BOTAO[tipo] + (' dense' if compacto else ''))
-    if largo:
-        b.classes('cc-largo')
+    b.classes('cc-largo' if largo else 'self-start')
     if acao is not None:
         b.on_click(lambda: com_carregando(b, acao))
     return b
@@ -265,3 +264,32 @@ def detalhes_registro(registro: Registro, corrigir: Callable[[int], None] | None
         campo('Prazo de entrega', entrega_por_extenso(registro))
         if registro.pagamento_adiantado:
             campo('Pagamento adiantado', adiantamento(registro))
+
+
+def visualizar(titulo: str, imagens: list[str], baixar_url: str | None = None):
+    """Mostra o documento na própria tela, página por página (imagens geradas no servidor), sem baixar."""
+    with (
+        ui.dialog().props('maximized') as dialogo,
+        ui.card().classes('w-full h-full q-pa-none no-wrap').style('max-width:none; background: var(--neutro-claro)'),
+    ):
+        with (
+            ui.row()
+            .classes('w-full items-center no-wrap q-px-md q-py-sm')
+            .style('border-bottom:1px solid var(--linha); background: var(--superficie)')
+        ):
+            ui.icon('description', color='primary')
+            with ui.column().classes('col gap-0'):
+                ui.label(titulo).classes('text-subtitle1 text-weight-bold ellipsis')
+                ui.label(f'{len(imagens)} página{"s" if len(imagens) != 1 else ""}').classes('text-caption text-grey-7')
+            if baixar_url:
+                ui.button('Baixar', icon='download', on_click=lambda: ui.navigate.to(baixar_url, new_tab=True)).props(
+                    'flat no-caps'
+                )
+            ui.button(icon='close', on_click=dialogo.close).props('flat round aria-label=Fechar')
+        with ui.scroll_area().classes('w-full col'), ui.column().classes('w-full items-center gap-4 q-pa-md'):
+            for i, url in enumerate(imagens, start=1):
+                ui.image(url).classes('w-full').style(
+                    'max-width: 900px; box-shadow: var(--sombra-bloco); background: #fff'
+                ).props(f'alt="Página {i}" loading=lazy no-spinner')
+    dialogo.open()
+    return dialogo

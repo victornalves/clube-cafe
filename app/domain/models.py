@@ -47,6 +47,8 @@ class Usuario(Base):
     certificado_emissor: Mapped[str | None] = mapped_column(String(100))
     certificado_validade: Mapped[date | None] = mapped_column(Date)
     certificado_tipo: Mapped[str | None] = mapped_column(String(20))  # A1 | A3 | nuvem
+    # Celular para o código de assinatura por WhatsApp (simulado: o MVP não envia)
+    celular: Mapped[str | None] = mapped_column(String(20))
 
     vinculos: Mapped[list['Vinculo']] = relationship(back_populates='usuario', order_by='Vinculo.id')
 
@@ -820,7 +822,7 @@ class CodigoAssinatura(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey('usuario.id'))
     envelope_id: Mapped[int] = mapped_column(ForeignKey('envelope.id'))
     canal: Mapped[str] = mapped_column(String(10))  # email | whatsapp
-    codigo_hash: Mapped[str] = mapped_column(String(64))
+    codigo_hash: Mapped[str] = mapped_column(String(100))  # sal$sha256
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     tentativas: Mapped[int] = mapped_column(default=0)

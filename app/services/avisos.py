@@ -58,6 +58,7 @@ def _enviar(
     assunto: str,
     corpo: str,
     rotulo: str = 'Ver o registro',
+    link: str | None = None,
 ):
     emails.enviar(
         s,
@@ -66,7 +67,7 @@ def _enviar(
         para_email=para.email,
         assunto=assunto,
         corpo=corpo,
-        link=f'/registros/{registro.id}',
+        link=link or f'/registros/{registro.id}',
         rotulo_link=rotulo,
         registro_id=registro.id,
     )
@@ -98,7 +99,7 @@ def pedir_assinaturas(s: Session, registro: Registro, envelope: Envelope, *, rea
             f'Você assina {docs}{_pela(a)} como {papel(a.papel, registro.com_cpr)}. {prazo}'
         )
         _enviar(s, TipoEmail.REGISTRO_ASSINATURA, registro, a.usuario, f'Assine o registro {registro.numero}', corpo,
-                'Abrir e assinar')  # fmt: skip
+                'Abrir e assinar', link=f'/registros/{registro.id}/assinar')  # fmt: skip
     if all(a.usuario_id != autor.id for a in envelope.assinaturas):
         corpo = (
             f'Você {acao} o registro {registro.numero}: {_contrato(registro)}. Você não assina; '
