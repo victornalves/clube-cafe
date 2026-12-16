@@ -20,11 +20,11 @@ from app.domain.models import (
 )
 from app.services import documentos, envelopes, membros, registros, visualizacao
 from app.services.erros import NaoEncontrado
-from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado, visualizar
+from app.ui.componentes import bloco, cabecalho, detalhes_registro, notificar_erros, selo_estado, visualizar
 from app.ui.membro.liquidacao import COM_REGISTRO
 from app.ui.membro.liquidacao import painel as painel_liquidacao
 from app.ui.membro.pedidos import blocos as blocos_pedidos
-from app.ui.tema import titulo_pagina, usuario_logado
+from app.ui.tema import usuario_logado
 
 PAPEL = {
     PapelNoRegistro.VENDEDOR: 'Vendedor (emitente)',
@@ -249,12 +249,9 @@ def detalhe(usuario: Usuario, registro: Registro):
     eu = vinculo.membro
     retrato = _retrato(registro)
 
-    with ui.row().classes('w-full items-center gap-2'):
-        ui.link('Meus registros', '/registros').classes('text-primary')
-        ui.label('›').classes('text-grey-6')
-        ui.label(registro.numero).classes('text-grey-8')
-    with ui.row().classes('w-full items-center justify-between'):
-        titulo_pagina(f'Contrato {registro.numero}', f'{registro.vendedor.nome} → {registro.comprador.nome}')
+    acoes = cabecalho(f'Contrato {registro.numero}', f'{registro.vendedor.nome} → {registro.comprador.nome}',
+                      trilha=[('Meus registros', '/registros'), (registro.numero, None)])  # fmt: skip
+    with acoes:
         selo_estado(registro.estado, texto=envelopes.situacao_para_o_membro(registro, eu.id, usuario.id))
 
     _painel_envelope(usuario, registro, eu.id)

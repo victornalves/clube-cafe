@@ -1,7 +1,9 @@
 """Telas 05, 05c, 06 e 07: o registro em três etapas. Cada etapa grava no banco ao avançar."""
 
-from datetime import date
+import random
+from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi import Response
 from fastapi.responses import RedirectResponse
@@ -12,10 +14,22 @@ from app.domain.catalogos import KG_POR_SACA, MESES, ULTIMO_ANO_ENTREGA
 from app.domain.estados import Estado
 from app.domain.formatos import formatar_inteiro, formatar_reais
 from app.domain.models import Membro, ModalidadeLiquidacao, Papel, PapelNoRegistro, Registro, TipoDocumento, Usuario
-from app.services import armazens, documentos, envelopes, membros, parametros, registros
+from app.services import armazens, documentos, envelopes, membros, parametros, registros, visualizacao
 from app.services.erros import NaoEncontrado
 from app.services.registros import DadosObjeto, DadosPartes
-from app.ui.componentes import detalhes_registro, local_membro, notificar_erros, parte
+from app.ui.componentes import (
+    aviso,
+    bloco,
+    botao,
+    cabecalho,
+    detalhes_registro,
+    etapas,
+    local_membro,
+    notificar_erros,
+    opcoes_cartao,
+    parte,
+    visualizar,
+)
 from app.ui.membro.detalhe import detalhe
 from app.ui.tema import pagina, titulo_pagina, usuario_logado
 
@@ -59,6 +73,31 @@ def previa_documento(registro_id: int, tipo: str):
     return Response(pdf, media_type='application/pdf', headers={'Content-Disposition': f'inline; filename="{nome}"'})
 
 
+@app.get('/registros/{registro_id}/previa/{tipo}/pagina/{n}')
+def previa_pagina(registro_id: int, tipo: str, n: int):
+    usuario = usuario_logado()
+    if usuario is None:
+        return Response(status_code=401)
+    try:
+        with sessao() as s:
+            pdf, _ = documentos.previa(s, usuario, registro_id, TipoDocumento(tipo))
+    except (NaoEncontrado, ValueError):
+        return Response(status_code=404)
+    imagens = visualizacao.paginas(pdf)
+    if not 1 <= n <= len(imagens):
+        return Response(status_code=404)
+    return Response(imagens[n - 1], media_type='image/png', headers={'Cache-Control': 'no-store'})
+
+
+def ver_previa(usuario: Usuario, registro_id: int, tipo: TipoDocumento, nome: str):
+    with sessao() as s:
+        pdf, _ = documentos.previa(s, usuario, registro_id, tipo)
+    total = len(visualizacao.paginas(pdf))
+    base = f'/registros/{registro_id}/previa/{tipo.value}'
+    visualizar(f'Prévia do {nome}' if tipo == TipoDocumento.CONTRATO else f'Prévia da {nome}',
+               [f'{base}/pagina/{i}' for i in range(1, total + 1)], base)  # fmt: skip
+
+
 def _ir(registro_id: int, etapa: int):
     ui.navigate.to(f'/registros/{registro_id}?etapa={etapa}')
 
@@ -68,48 +107,31 @@ def editor(usuario: Usuario, registro: Registro | None, etapa: int):
         eu = membros.do_usuario(s, usuario)
         pendentes = [r.numero for r in registros.listar(s, usuario) if _assinatura_pendente(r, eu.id, usuario.id)]
 
-    if pendentes:
-        # Novo registro é a página de entrada (reunião 5); o que espera a assinatura da pessoa não pode sumir
-        plural = 'registros esperam' if len(pendentes) > 1 else 'registro espera'
-        with (
-            ui.card().classes('w-full bg-orange-1 q-pa-sm cursor-pointer').props('flat bordered')
-            .on('click', lambda: ui.navigate.to('/registros')),
-            ui.row().classes('items-center no-wrap gap-2'),
-        ):  # fmt: skip
-            ui.icon('draw', color='accent')
-            ui.label(f'{len(pendentes)} {plural} a sua assinatura: {", ".join(pendentes)}. Ver meus registros →'
-                     ).classes('text-body2 text-weight-medium text-secondary')  # fmt: skip
-
-    if registro:
-        with ui.row().classes('w-full items-center gap-2'):
-            ui.link('Meus registros', '/registros').classes('text-primary')
-            ui.label('›').classes('text-grey-6')
-            ui.label(registro.numero).classes('text-grey-8')
-    titulo_pagina(
-        f'Novo registro — {ETAPAS[etapa - 1].lower()}',
-        'Formalize um contrato de café entre membros do Clube: partes, objeto e revisão. Depois, todas as partes '
-        'assinam e o registro segue para a B3.'
+    trilha = [('Meus registros', '/registros'), (registro.numero, None)] if registro else None
+    cabecalho(
+        'Novo registro',
+        'Partes, objeto e revisão. Depois, todas as partes assinam: sem CPR, o contrato fica registrado no Clube; '
+        'com CPR, o Clube leva o registro à B3.'
         if etapa == 1 and registro is None
         else None,
+        trilha=trilha,
     )
+    if pendentes:
+        # Novo registro é uma página de entrada (reunião 5); o que espera a assinatura da pessoa não pode sumir
+        plural = 'registros esperam' if len(pendentes) > 1 else 'registro espera'
+        caixa = aviso(f'{len(pendentes)} {plural} a sua assinatura', ', '.join(pendentes), 'atencao', 'draw')
+        caixa.classes('cursor-pointer').on('click', lambda: ui.navigate.to('/registros?filtro=acao'))
 
-    stepper = ui.stepper(value=ROTULOS_CURTOS[etapa - 1]).props(
-        'flat alternative-labels active-color=primary done-color=primary'
-    )
-    stepper.classes('w-full bg-transparent')
-    with stepper:
-        for i, nome in enumerate(ROTULOS_CURTOS, start=1):
-            with ui.step(nome).props(f':done="{str(i < etapa).lower()}"').classes('q-pa-none'):
-                if i != etapa:
-                    continue
-                if etapa == 1:
-                    etapa_partes(usuario, registro, eu)
-                elif registro is None:
-                    ui.navigate.to('/registros/novo')
-                elif etapa == 2:
-                    etapa_objeto(usuario, registro)
-                else:
-                    etapa_revisao(usuario, registro)
+    with ui.element('div').classes('cc-pilha w-full'):
+        etapas(ROTULOS_CURTOS, etapa)
+        if etapa == 1:
+            etapa_partes(usuario, registro, eu)
+        elif registro is None:
+            ui.navigate.to('/registros/novo')
+        elif etapa == 2:
+            etapa_objeto(usuario, registro)
+        else:
+            etapa_revisao(usuario, registro)
 
 
 def _assinatura_pendente(r: Registro, membro_id: int, usuario_id: int) -> bool:
@@ -127,6 +149,8 @@ CORRETORES = {
 
 def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
     """Tela 05/05c. A outra parte é encontrada pelo CPF ou CNPJ exato, sem lista nem sugestão (reunião 5)."""
+    with sessao() as s:
+        com_teste = parametros.dados_de_teste(s)
     if registro:
         cv, cc = registro.corretor_vendedor, registro.corretor_comprador
         arranjo = 'nenhum' if not (cv or cc) else 'um' if cv and cc and cv.id == cc.id else 'separados'
@@ -171,10 +195,13 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
             estado['arranjo'] = 'um'
         campos.refresh()
 
-    with ui.card().classes('w-full'):
-        ui.label('Seu papel neste contrato').classes('text-subtitle1 text-weight-medium text-primary')
-        ui.label('As outras partes precisam ser membros do Clube.').classes('text-body2 text-grey-8')
-        ui.radio(papeis, value=estado['papel'], on_change=trocar_papel)
+    @ui.refreshable
+    def escolha_papel():
+        with bloco('Seu papel neste contrato', subtitulo='As outras partes precisam ser membros do Clube.'):
+            opcoes_cartao(papeis, estado['papel'], lambda v: (trocar_papel(SimpleNamespace(value=v)),
+                                                              escolha_papel.refresh()))  # fmt: skip
+
+    escolha_papel()
 
     def busca(rotulo: str, chave: str, so_corretor: bool = False):
         so_vendedor = chave == 'vendedor'
@@ -185,12 +212,12 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
             with ui.row().classes('w-full items-start justify-between no-wrap'):
                 parte(rotulo, escolhido)
                 ui.button('Trocar', icon='swap_horiz', on_click=lambda: (estado.update({chave: None}), campos.refresh())
-                          ).props('flat dense no-caps color=accent')  # fmt: skip
+                          ).props('flat dense no-caps color=primary')  # fmt: skip
             return
         with ui.column().classes('w-full gap-1'):
             with ui.row().classes('w-full items-start no-wrap gap-2'):
                 termo = ui.input(f'{rotulo} — nome, CPF ou CNPJ').props('outlined clearable').classes('col')
-                botao = ui.button('Buscar', icon='search').props('unelevated no-caps').classes('q-mt-sm')
+                botao_buscar = ui.button('Buscar', icon='search').props('unelevated no-caps').classes('q-mt-xs')
             resultados = ui.column().classes('w-full gap-1')
 
         def escolher(m: Membro):
@@ -216,8 +243,7 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
                              'termos aceitos.').classes('text-caption text-grey-7')  # fmt: skip
                 for m in achados:
                     with (
-                        ui.card().classes('w-full q-pa-sm cursor-pointer hover:shadow-md').props('flat bordered')
-                        .on('click', lambda m=m: escolher(m)),
+                        ui.element('div').classes('cc-acao w-full cursor-pointer').on('click', lambda m=m: escolher(m)),
                         ui.row().classes('w-full items-center justify-between no-wrap'),
                     ):  # fmt: skip
                         with ui.column().classes('gap-0'):
@@ -226,14 +252,13 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
                         ui.button('Escolher', on_click=lambda m=m: escolher(m)).props('flat dense no-caps')
 
         termo.on('keydown.enter', buscar)
-        botao.on_click(buscar)
+        botao_buscar.on_click(buscar)
 
     @ui.refreshable
     def campos():
         papel = estado['papel']
         sou_corretor = papel == PapelNoRegistro.CORRETOR
-        with ui.card().classes('w-full gap-4'):
-            ui.label('Vendedor e comprador').classes('text-subtitle1 text-weight-medium text-primary')
+        with bloco('Vendedor e comprador'):
             if papel == PapelNoRegistro.VENDEDOR:
                 parte('Você, vendedor', eu)
                 busca('Comprador', 'comprador')
@@ -246,12 +271,9 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
                 busca('Vendedor', 'vendedor')
                 busca('Comprador', 'comprador')
 
-        with ui.card().classes('w-full gap-3'):
-            ui.label('Corretores' if sou_corretor else 'Corretores (opcional)').classes(
-                'text-subtitle1 text-weight-medium text-primary'
-            )
-            ui.label('Até dois: um do vendedor e um do comprador. O mesmo corretor pode atender os dois lados. '
-                     'Cada corretor assina o contrato como interveniente.').classes('text-body2 text-grey-8')  # fmt: skip
+        with bloco('Corretores' if sou_corretor else 'Corretores (opcional)',
+                   subtitulo='Até dois: um do vendedor e um do comprador. O mesmo corretor pode atender os dois '
+                   'lados. Cada corretor assina o contrato como interveniente.'):  # fmt: skip
             opcoes = {k: v for k, v in CORRETORES.items() if not (sou_corretor and k == 'nenhum')}
             ui.radio(opcoes, value=estado['arranjo'],
                      on_change=lambda e: (estado.update(arranjo=e.value), campos.refresh()))  # fmt: skip
@@ -315,9 +337,29 @@ def etapa_partes(usuario: Usuario, registro: Registro | None, eu: Membro):
         if notificar_erros(gravar):
             _ir(resultado['id'], 2)
 
-    with ui.row().classes('w-full justify-between'):
+    def preencher_teste():
+        """Escolhe ao acaso uma contraparte apta (e, se for o caso, um vendedor habilitado)."""
+        with sessao() as s:
+            aptos = [m for m in membros.selecionaveis(s) if m.id != eu.id]
+        vendedores = [m for m in aptos if m.pode_vender and not m.corretor]
+        compradores = [m for m in aptos if not m.corretor]
+        papel = estado['papel']
+        if papel != PapelNoRegistro.VENDEDOR and vendedores:
+            estado['vendedor'] = random.choice(vendedores)
+        if papel != PapelNoRegistro.COMPRADOR:
+            opcoes = [m for m in compradores if m is not estado['vendedor']]
+            estado['comprador'] = random.choice(opcoes) if opcoes else None
+        if papel != PapelNoRegistro.CORRETOR:
+            estado['arranjo'] = 'nenhum'
+        campos.refresh()
+        ui.notify('Partes escolhidas ao acaso entre os membros aptos.', type='info')
+
+    with ui.row().classes('w-full items-center'):
         ui.button('Ver meus registros', on_click=lambda: ui.navigate.to('/registros')).props('flat no-caps')
-        ui.button('Continuar', on_click=continuar).props('unelevated no-caps icon-right=arrow_forward')
+        ui.space()
+        if com_teste:
+            ui.button('Dados de teste', icon='science', on_click=preencher_teste).props('flat no-caps color=secondary')
+        botao('Continuar', continuar, icone_nome='arrow_forward')
 
 
 def etapa_objeto(usuario: Usuario, registro: Registro):
@@ -327,6 +369,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
     with sessao() as s:
         por_regiao = armazens.ativos_por_regiao(s)
         mostrar_adiantamento = parametros.pagamento_adiantado(s)
+        com_teste = parametros.dados_de_teste(s)
     pode_cpr = registros.pode_ter_cpr(registro)
     # Armazém suspenso ou descredenciado depois de escolhido: some da lista e o membro escolhe outro
     regiao_atual = registro.regiao if registro.regiao in por_regiao else None
@@ -335,26 +378,28 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
     # CPR só quando o vendedor é habilitado pelo backoffice; sem ela, o contrato fica registrado no Clube (15/12/2026)
     com_cpr = {'value': registro.com_cpr and pode_cpr}
     if pode_cpr:
-        with ui.card().classes('w-full'):
-            ui.label('Onde registrar').classes('text-subtitle1 text-weight-medium text-primary')
-            escolha = ui.radio(
-                {'clube': 'No Clube, só com o contrato', 'b3': 'Na B3, com CPR emitida pelo vendedor'},
-                value='b3' if com_cpr['value'] else 'clube',
-                on_change=lambda e: com_cpr.update(value=e.value == 'b3'),
-            )
-            ui.label(f'{registro.vendedor.nome} pode emitir CPR. Com CPR, a entrega vai no máximo até dezembro de '
-                     f'{ULTIMO_ANO_ENTREGA} e o registro passa pela B3.').classes('text-caption text-grey-7')  # fmt: skip
-            escolha.props('inline')
 
-    with ui.card().classes('w-full'):
-        ui.label('Quantidade e preço').classes('text-subtitle1 text-weight-medium text-primary')
+        @ui.refreshable
+        def onde():
+            with bloco('Onde registrar', subtitulo=f'{registro.vendedor.nome} pode emitir CPR. Com CPR, a entrega vai '
+                       f'no máximo até dezembro de {ULTIMO_ANO_ENTREGA} e o registro passa pela B3.'):  # fmt: skip
+                opcoes_cartao(
+                    {'clube': ('No Clube', 'Só o contrato. Vale assim que todos assinam.'),
+                     'b3': ('Na B3, com CPR', 'O vendedor emite a CPR, que vai junto no envelope.')},
+                    'b3' if com_cpr['value'] else 'clube',
+                    lambda v: (com_cpr.update(value=v == 'b3'), onde.refresh()),
+                )  # fmt: skip
+
+        onde()
+
+    with bloco('Quantidade e preço'):
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             sacas = ui.number('Quantidade em sacas de 60 kg', value=registro.sacas, min=1, precision=0)
             preco_atual = float(registro.preco_saca) if registro.preco_saca is not None else None
             preco = ui.number('Preço por saca (R$)', value=preco_atual, min=0.01, precision=2)
             sacas.props('outlined')
             preco.props('outlined')
-        total = ui.label().classes('text-body1')
+        total = ui.label().classes('text-body1 text-weight-medium')
 
         def atualizar_total():
             if sacas.value and preco.value:
@@ -368,8 +413,7 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
         preco.on_value_change(atualizar_total)
         atualizar_total()
 
-    with ui.card().classes('w-full'):
-        ui.label('Entrega').classes('text-subtitle1 text-weight-medium text-primary')
+    with bloco('Entrega'):
         with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
             regiao = ui.select(list(por_regiao), label='Região', value=regiao_atual).props('outlined')
             # Com busca: a lista de armazéns credenciados pode crescer (reunião 5)
@@ -397,9 +441,8 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
 
         regiao.on_value_change(trocar_regiao)
 
-    with ui.card().classes('w-full') as cartao_adiantamento:
+    with bloco('Pagamento adiantado') as cartao_adiantamento:
         cartao_adiantamento.set_visibility(mostrar_adiantamento)
-        ui.label('Pagamento adiantado').classes('text-subtitle1 text-weight-medium text-primary')
         ui.label('O comprador já pagou alguma coisa ao vendedor antes deste registro?').classes(
             'text-body2 text-grey-8'
         )
@@ -460,13 +503,27 @@ def etapa_objeto(usuario: Usuario, registro: Registro):
         gravar()
         ui.navigate.to('/registros')
 
+    def preencher_teste():
+        """Quantidade, preço, armazém e mês plausíveis, para testar sem digitar."""
+        sacas.value = random.choice(range(100, 3001, 50))
+        preco.value = float(random.choice(range(1180, 1760, 5)))
+        if por_regiao:
+            r = random.choice(list(por_regiao))
+            regiao.value = r
+            armazem.set_options(por_regiao[r], value=random.choice(por_regiao[r]) if por_regiao[r] else None)
+        quando = date.today().replace(day=1) + timedelta(days=31 * random.randint(1, 10))
+        mes.value, ano.value = quando.month, quando.year
+        ui.notify('Objeto preenchido com dados de teste.', type='info')
+
     with ui.row().classes('w-full items-center'):
         ui.button('Voltar para partes', icon='arrow_back', on_click=lambda: (gravar(), _ir(registro.id, 1))).props(
             'flat no-caps'
         )
         ui.space()
+        if com_teste:
+            ui.button('Dados de teste', icon='science', on_click=preencher_teste).props('flat no-caps color=secondary')
         ui.button('Salvar rascunho e sair', on_click=salvar_e_sair).props('flat no-caps')
-        ui.button('Continuar para revisão', on_click=continuar).props('unelevated no-caps icon-right=arrow_forward')
+        botao('Continuar para revisão', continuar, icone_nome='arrow_forward')
 
 
 def etapa_revisao(usuario: Usuario, registro: Registro):
@@ -475,16 +532,11 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
         ui.notify(' '.join(pendencias), type='warning', multi_line=True, position='top')
         return
 
-    ui.label(
-        'Confira os dados. Depois que o envelope for assinado, qualquer correção exige envelope novo '
-        'e nova assinatura de todas as partes.'
-    ).classes('text-body2 text-grey-8')
+    aviso(None, 'Confira os dados. Depois que o envelope for assinado, qualquer correção exige envelope novo e '
+          'nova assinatura de todas as partes.', 'info')  # fmt: skip
     detalhes_registro(registro, corrigir=lambda etapa: _ir(registro.id, etapa))
 
-    with ui.card().classes('w-full'):
-        ui.label('Contrato e CPR' if registro.com_cpr else 'Contrato').classes(
-            'text-subtitle1 text-weight-medium text-primary'
-        )
+    with bloco('Contrato e CPR' if registro.com_cpr else 'Contrato'):
         ui.label(
             'Contrato de compra e venda de café a termo (simulado, sem valor jurídico) e CPR de liquidação física '
             '(documento-padrão do Clube, CPR V.1). Confira os dois, já com os dados deste registro, antes de '
@@ -498,8 +550,8 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
             for tipo, nome in tipos[: 2 if registro.com_cpr else 1]:
                 ui.button(
                     f'Ver prévia do {nome}' if tipo == TipoDocumento.CONTRATO else f'Ver prévia da {nome}',
-                    icon='picture_as_pdf',
-                    on_click=lambda t=tipo: ui.navigate.to(f'/registros/{registro.id}/previa/{t.value}', new_tab=True),
+                    icon='visibility',
+                    on_click=lambda t=tipo, n=nome: ver_previa(usuario, registro.id, t, n),
                 ).props('outline no-caps color=secondary')
 
     def descartar():
@@ -521,9 +573,7 @@ def etapa_revisao(usuario: Usuario, registro: Registro):
         ui.button('Descartar rascunho', icon='delete_outline', on_click=descartar).props('flat no-caps color=negative')
         ui.space()
         ui.button('Salvar e sair', on_click=lambda: ui.navigate.to('/registros')).props('flat no-caps')
-        ui.button(
-            'Gerar envelope para assinatura', icon='draw', on_click=lambda: gerar_envelope(usuario, registro)
-        ).props('unelevated no-caps')
+        botao('Gerar envelope para assinatura', lambda: gerar_envelope(usuario, registro), icone_nome='draw')
 
 
 def gerar_envelope(usuario: Usuario, registro: Registro):

@@ -293,3 +293,19 @@ def visualizar(titulo: str, imagens: list[str], baixar_url: str | None = None):
                 ).props(f'alt="Página {i}" loading=lazy no-spinner')
     dialogo.open()
     return dialogo
+
+
+def opcoes_cartao(opcoes: dict, atual, ao_escolher: Callable):
+    """Escolha única em cartões (componente Opção do styleguide). `opcoes`: valor → rótulo ou (rótulo, descrição)."""
+    with ui.element('div').classes('cc-opcoes w-full').props('role="radiogroup"'):
+        for valor, rotulo in opcoes.items():
+            titulo, texto = rotulo if isinstance(rotulo, tuple) else (rotulo, '')
+            marcada = valor == atual
+            cartao = ui.element('div').classes('cc-opcao' + (' marcada' if marcada else ''))
+            cartao.props(f'role="radio" aria-checked="{str(marcada).lower()}" tabindex="0"')
+            for evento in ('click', 'keydown.enter', 'keydown.space'):
+                cartao.on(evento, lambda v=valor: ao_escolher(v))
+            with cartao:
+                ui.html(icone('radio_button_checked' if marcada else 'radio_button_unchecked'))
+                ui.html(f'<div><strong>{escape(titulo)}</strong>' + (f'<span>{escape(texto)}</span>' if texto else '')
+                        + '</div>')  # fmt: skip
