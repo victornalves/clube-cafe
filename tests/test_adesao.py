@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.domain.adesao import SituacaoProposta as S
-from app.domain.models import EmailSimulado, Papel, TipoEmail
+from app.domain.models import EmailSimulado, Papel, TipoEmail, TipoPessoa
 from app.services import adesao, auth, emails
 from app.services.adesao import (
     Arquivo,
@@ -341,3 +341,25 @@ def test_tipo_escolhido_tem_de_bater_com_o_documento(s):
 
     with pytest.raises(ErroDeNegocio, match='Para empresa, informe o CNPJ'):
         adesao.enviar_proposta(s, dados(tipo_pessoa=TipoPessoa.PJ))
+
+
+def test_dados_de_teste_do_assistente_passam_na_validacao():
+    from app.domain.formatos import cpf_valido, so_digitos
+    from app.ui.publico.assistente_adesao import carta_de_teste, cpf_aleatorio, dados_de_teste, etapa_do_erro
+
+    assert all(cpf_valido(so_digitos(cpf_aleatorio())) for _ in range(50))
+    for tipo in ('pf', 'pj'):
+        d = dados_de_teste(tipo)
+        dados = DadosProposta(
+            nome=d['nome'], documento=d['documento'], atuacoes=d['atuacoes'], email=d['email'],
+            telefone=d['telefone'], cidade=d['cidade'], uf=d['uf'], aceite_termos=True,
+            tipo_pessoa=TipoPessoa.PJ if tipo == 'pj' else TipoPessoa.PF,
+            representantes=[DadosRepresentante(**r) for r in d['representantes']] if tipo == 'pj' else [],
+            proponentes=[DadosProponente(p['nome'], p['email'], p['telefone'], carta_de_teste(p['nome']))
+                         for p in d['proponentes']],
+        )  # fmt: skip
+        assert adesao._validar(dados) == []
+    assert etapa_do_erro('Proponente 1: e-mail inválido.') == 'proponentes'
+    assert etapa_do_erro('Telefone do candidato precisa ter DDD e 8 ou 9 dígitos.') == 'contato'
+    assert etapa_do_erro('Quem assina pela empresa (Ana): CPF inválido.') == 'assinam'
+    assert etapa_do_erro('CPF ou CNPJ inválido.') == 'quem'

@@ -1,7 +1,5 @@
 """Telas públicas da adesão: 02 (propor), 02b (enviada), 02c (assinar por link), diligência, criar senha e caixa simulada."""
 
-from decimal import Decimal
-
 from fastapi import Response
 from fastapi.responses import RedirectResponse
 from nicegui import app, events, ui
@@ -9,32 +7,17 @@ from nicegui import app, events, ui
 from app.db import sessao
 from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta
-from app.domain.models import Atuacao, PropostaAdesao, TipoPessoa
+from app.domain.models import PropostaAdesao
 from app.services import adesao, auth, emails
 from app.services.adesao import (
     DOCUMENTOS_ACEITE,
     VERSAO_TERMOS,
     Arquivo,
-    DadosProponente,
-    DadosProposta,
-    DadosRepresentante,
-    DocumentoDeMembroAtivo,
 )
 from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
-from app.ui.componentes import notificar_erros
+from app.ui.componentes import bloco, notificar_erros
 from app.ui.tema import INICIO, aviso_simulado, entrar_como, layout_publico, titulo_pagina
 
-UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
-       'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']  # fmt: skip
-ATUACOES = {
-    Atuacao.PRODUTOR: 'Produtor',
-    Atuacao.COOPERATIVA: 'Cooperativa',
-    Atuacao.COMERCIANTE: 'Comerciante',
-    Atuacao.INDUSTRIAL: 'Industrial',
-    Atuacao.CORRETOR: 'Corretor',
-}
-PAISES = ['Brasil', 'Alemanha', 'Argentina', 'Bélgica', 'Canadá', 'Colômbia', 'Espanha', 'Estados Unidos', 'França',
-          'Itália', 'Japão', 'Países Baixos', 'Portugal', 'Reino Unido', 'Suíça']  # fmt: skip
 # Textos simulados; os definitivos vêm do escritório (Vinícius, reunião 5)
 TEXTOS_ACEITE = {
     'Termos de uso': [
@@ -88,199 +71,17 @@ def _upload(rotulo: str, ao_receber, multiplo: bool = False):
     ).props(f'accept={ACEITOS} flat bordered color=grey-2 text-color=primary').classes('w-full')  # fmt: skip
 
 
-def _representante() -> dict:
-    return {'nome': '', 'cpf': '', 'email': '', 'funcao': ''}
-
-
 def _secao(titulo: str, subtitulo: str | None = None):
-    cartao = ui.card().classes('w-full')
-    with cartao:
-        ui.label(titulo).classes('text-subtitle1 text-weight-medium text-primary')
-        if subtitulo:
-            ui.label(subtitulo).classes('text-body2 text-grey-8')
-    return cartao
+    return bloco(titulo, subtitulo=subtitulo)
 
 
 @ui.page('/adesao', title='Propor adesão · Clube do Café')
 def propor():
+    from app.ui.publico.assistente_adesao import assistente
+
     with layout_publico():
         conteudo = ui.column().classes('w-full gap-4')
-    with conteudo:
-        formulario(conteudo)
-
-
-def _ou_none(valor) -> Decimal | None:
-    return Decimal(str(valor)) if valor is not None and valor != '' else None
-
-
-def formulario(conteudo):
-    estado = {'corretor': False, 'cartas': [None, None], 'documentos': []}
-    representantes = [_representante()]
-
-    titulo_pagina(
-        'Propor adesão ao Clube',
-        'Sua proposta é avaliada pelo comitê de admissão, depois que você (ou todos os que assinam pela sua '
-        'empresa) e os seus 2 proponentes assinarem.',
-    )
-
-    with _secao('Quem está preenchendo'):
-        quem = ui.radio({'eu': 'Eu mesmo. A proposta é minha.', 'corretor': 'Sou corretor, preenchendo por quem quer entrar'},
-                        value='eu')  # fmt: skip
-        with ui.column().classes('w-full gap-0') as bloco_corretor:
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-                corretor_nome = ui.input('Seu nome').props('outlined')
-                corretor_email = ui.input('Seu e-mail').props('outlined type=email')
-            ui.label('Você preenche, mas quem assina é o candidato: ele recebe a proposta no e-mail informado abaixo.')
-        bloco_corretor.bind_visibility_from(quem, 'value', backward=lambda v: v == 'corretor')
-
-    with _secao('Candidato', 'Quem está pedindo para entrar no Clube.'):
-        tipo = ui.radio({'pf': 'Pessoa física', 'pj': 'Empresa'}, value='pf').props('inline')
-        empresa = lambda: tipo.value == 'pj'
-        with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-2 gap-4 w-full'):
-            nome = ui.input('Nome completo').props('outlined')
-            documento = ui.input('CPF').props('outlined')
-            atuacao = ui.select(ATUACOES, label='Atuação no mercado de café', value=[Atuacao.PRODUTOR],
-                                multiple=True).props('outlined use-chips')  # fmt: skip
-            email = ui.input('E-mail', placeholder='É para ele que vai o pedido de assinatura').props(
-                'outlined type=email'
-            )
-            telefone = ui.input('Telefone com DDD').props('outlined')
-            pais = ui.select(PAISES, label='País', value='Brasil', with_input=True,
-                             new_value_mode='add-unique').props('outlined')  # fmt: skip
-            with ui.row().classes('w-full no-wrap gap-2'):
-                cidade = ui.input('Município').props('outlined').classes('col')
-                uf = ui.select(UFS, label='UF', value='MG').props('outlined').classes('w-24')
-        ui.label('De fora do Brasil? Escolha o país. O CPF ou CNPJ brasileiro continua obrigatório: a B3 identifica as '
-                 'partes por eles, e a Receita Federal emite os dois para estrangeiros.').classes(
-            'text-caption text-grey-7')  # fmt: skip
-
-        def trocar_tipo():
-            nome.props(f'label="{"Razão social da empresa" if empresa() else "Nome completo"}"')
-            documento.props(f'label="{"CNPJ da empresa" if empresa() else "CPF"}"')
-            email.props(f'label="{"E-mail da empresa" if empresa() else "E-mail"}"')
-
-        tipo.on_value_change(trocar_tipo)
-        uf.bind_visibility_from(pais, 'value', backward=lambda v: (v or 'Brasil') == 'Brasil')
-        pais.on_value_change(lambda e: telefone.props(
-            f'label="{"Telefone com DDD" if (e.value or "Brasil") == "Brasil" else "Telefone com código do país"}"'))  # fmt: skip
-
-        with ui.column().classes('w-full gap-2') as bloco_pj:
-            ui.label('Pessoas da empresa que assinam por ela').classes('text-subtitle2 q-mt-sm')
-            ui.label(
-                'Cada pessoa com o próprio nome e CPF, conforme o contrato social ou a procuração. Todas assinam a '
-                'proposta e, depois de aprovada, todo contrato da empresa no Clube.'
-            ).classes('text-caption text-grey-7')
-
-            @ui.refreshable
-            def lista_representantes():
-                for i, r in enumerate(representantes):
-                    with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-4 gap-4 w-full items-center'):
-                        ui.input('Nome da pessoa').props('outlined').bind_value(r, 'nome')
-                        ui.input('CPF da pessoa').props('outlined').bind_value(r, 'cpf')
-                        ui.input('E-mail').props('outlined type=email').bind_value(r, 'email')
-                        with ui.row().classes('no-wrap items-center gap-1'):
-                            ui.input('Função', placeholder='Sócio, diretor...').props('outlined').classes(
-                                'col'
-                            ).bind_value(r, 'funcao')
-                            if len(representantes) > 1:
-                                ui.button(icon='close', on_click=lambda i=i: (representantes.pop(i),
-                                          lista_representantes.refresh())).props('flat round dense color=grey-7')  # fmt: skip
-
-            lista_representantes()
-            ui.button('Mais alguém assina pela empresa', icon='person_add', on_click=lambda: (
-                representantes.append(_representante()), lista_representantes.refresh())).props(
-                'flat no-caps color=primary')  # fmt: skip
-        bloco_pj.bind_visibility_from(tipo, 'value', value='pj')
-
-    campos_proponentes = []
-    with _secao('Proponentes — exatamente 2, os dois obrigatórios',
-                'Duas pessoas que conhecem você e o seu trabalho. Podem ser membros do Clube ou pessoas de fora, '
-                'reconhecidas no mercado de café. Anexe a carta de recomendação de cada uma.'):  # fmt: skip
-        for i in range(2):
-            ui.label(f'Proponente {i + 1}').classes('text-subtitle2 q-mt-sm')
-            with ui.element('div').classes('grid grid-cols-1 sm:grid-cols-3 gap-4 w-full'):
-                campos = (
-                    ui.input('Nome completo').props('outlined'),
-                    ui.input('E-mail').props('outlined type=email'),
-                    ui.input('Telefone com DDD').props('outlined'),
-                )
-            campos_proponentes.append(campos)
-            rotulo = ui.label('Nenhuma carta anexada').classes('text-caption text-grey-7')
-
-            def guardar(arquivo: Arquivo, i=i, rotulo=rotulo):
-                estado['cartas'][i] = arquivo
-                rotulo.text = f'Carta anexada: {arquivo.nome}'
-
-            _upload(f'Carta de recomendação do proponente {i + 1} (PDF ou imagem, até 10 MB)', guardar)
-
-    with _secao('Outros documentos — opcional', 'Referências, contrato social, declaração de propriedade.'):
-        lista_docs = ui.label().classes('text-caption text-grey-7')
-
-        def guardar_documento(arquivo: Arquivo):
-            estado['documentos'].append(arquivo)
-            lista_docs.text = 'Anexados: ' + ', '.join(a.nome for a in estado['documentos'])
-
-        _upload('Documentos (pode mais de um)', guardar_documento, multiplo=True)
-
-    with _secao('Termos do Clube', 'Leia e aceite antes de enviar. Quem assina pelo candidato confirma o aceite '
-                'no próprio link de assinatura.'):  # fmt: skip
-        aviso_simulado('Textos simulados. As versões definitivas vêm do escritório jurídico.')
-        # Como num aceite de loja de aplicativos: o texto inteiro numa caixa com rolagem, e um aceite só (reunião 5)
-        with ui.scroll_area().classes('w-full h-64 border rounded-borders bg-grey-1'):
-            _textos_dos_termos()
-        aceite = ui.checkbox(f'Li e aceito os {len(DOCUMENTOS_ACEITE)} documentos acima: '
-                             f'{"; ".join(DOCUMENTOS_ACEITE)}.')  # fmt: skip
-        ui.link('Abrir os termos numa página separada', '/termos-do-clube', new_tab=True).classes('text-caption')
-
-    def enviar():
-        corretor = quem.value == 'corretor'
-        dados = DadosProposta(
-            nome=nome.value or '',
-            documento=documento.value or '',
-            atuacoes=list(atuacao.value or []),
-            email=email.value or '',
-            telefone=telefone.value or '',
-            cidade=cidade.value or '',
-            uf=uf.value or '',
-            pais=pais.value or '',
-            tipo_pessoa=TipoPessoa.PJ if empresa() else TipoPessoa.PF,
-            aceite_termos=bool(aceite.value),
-            representantes=[
-                DadosRepresentante(r['nome'] or '', r['cpf'] or '', r['email'] or '', r['funcao'] or '')
-                for r in representantes
-            ]
-            if empresa()
-            else [],
-            corretor_nome=corretor_nome.value if corretor else None,
-            corretor_email=(corretor_email.value or '') if corretor else None,
-            proponentes=[
-                DadosProponente(c[0].value or '', c[1].value or '', c[2].value or '', estado['cartas'][i])
-                for i, c in enumerate(campos_proponentes)
-            ],
-            documentos=estado['documentos'],
-        )
-        resultado = {}
-
-        def gravar():
-            with sessao() as s:
-                resultado['proposta'] = _resumo(adesao.enviar_proposta(s, dados))
-
-        try:
-            ok = notificar_erros(gravar)
-        except DocumentoDeMembroAtivo:
-            # RN-07: sem dizer se a conta existe
-            ui.notify('Para continuar, entre com a sua conta.', type='info', position='top')
-            ui.navigate.to('/login')
-            return
-        if ok:
-            conteudo.clear()
-            with conteudo:
-                enviada(resultado['proposta'])
-            ui.run_javascript('window.scrollTo(0, 0)')
-
-    with ui.row().classes('w-full justify-end'):
-        botao = ui.button('Enviar proposta', icon='send', on_click=enviar).props('unelevated no-caps size=lg')
-        botao.bind_enabled_from(aceite, 'value')
+    assistente(conteudo, enviada)
 
 
 def _textos_dos_termos():

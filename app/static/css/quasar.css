@@ -233,3 +233,7 @@ a.cc-acao { text-decoration: none; color: inherit; }
   .cc-indicador .numero { font-size: 20px; line-height: 26px; overflow-wrap: anywhere; }
   .cc-bloco { padding: var(--espaco-4); }
 }
+@media (max-width: 599px) { .cc-etapas li { font-size: 0; line-height: 0; gap: 0; } }
+.cc-opcao .cc-icone { color: var(--tinta-suave); margin-top: 2px; }
+.cc-opcao.marcada .cc-icone { color: var(--verde); }
+.cc-opcao:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
