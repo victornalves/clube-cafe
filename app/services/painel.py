@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.domain.adesao import SituacaoProposta
 from app.domain.catalogos import MESES
 from app.domain.estados import Estado
+from app.domain.formatos import prazo_legal
 from app.domain.models import (
     Envelope,
     Membro,
@@ -99,9 +100,10 @@ def montar(s: Session, operador: Usuario, hoje: date | None = None) -> Painel:
     # Para agir hoje
     for pend in b3.pendencias(s, operador):
         r, dias = pend.registro, pend.prazo.dias_uteis_restantes
+        prazo = prazo_legal(dias)
         p.acoes.append(ItemAcao(
             f'{r.numero}: {"falha na B3" if r.estado == Estado.FALHA_B3 else "em correção"}',
-            f'{dias} dias úteis até o prazo legal' + (f' · com {r.responsavel.nome}' if r.responsavel else ' · ninguém assumiu'),
+            prazo + (f' · com {r.responsavel.nome}' if r.responsavel else ' · ninguém assumiu'),
             f'/backoffice/registros/{r.id}', 'error' if dias <= 5 else 'pending_actions', 'erro' if dias <= 5 else 'atencao',
         ))  # fmt: skip
     fila = contar_propostas(s, operador)

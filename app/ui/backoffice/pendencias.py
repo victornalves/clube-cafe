@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from nicegui import ui
 
 from app.db import sessao
+from app.domain.formatos import prazo_legal
 from app.domain.models import Papel, Usuario
 from app.services import b3, ocorrencias
 from app.ui.componentes import valor_total
@@ -80,13 +81,13 @@ def tela_pendencias(operador: Usuario):
         return
 
     urgente = fila[0].prazo.dias_uteis_restantes
-    ui.label(f'{len(fila)} contrato(s) parado(s) · o mais urgente vence em {urgente} dias úteis').classes(
+    ui.label(f'{len(fila)} contrato(s) parado(s) · o mais urgente: {prazo_legal(urgente).lower()}').classes(
         'text-subtitle1 text-weight-medium ' + ('text-negative' if urgente <= 5 else 'text-accent')
     )
     linhas = [
         {
             'id': p.registro.id,
-            'prazo': f'Restam {p.prazo.dias_uteis_restantes} dias úteis',
+            'prazo': prazo_legal(p.prazo.dias_uteis_restantes),
             'vence': f'{p.prazo.limite:%d/%m/%Y}',
             'urgente': p.prazo.dias_uteis_restantes <= 5,
             'numero': p.registro.numero,

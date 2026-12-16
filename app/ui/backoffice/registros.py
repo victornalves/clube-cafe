@@ -6,7 +6,7 @@ from nicegui import ui
 
 from app.db import sessao
 from app.domain.estados import NOME_INTERNO, VISAO_MEMBRO, Estado
-from app.domain.formatos import formatar_inteiro
+from app.domain.formatos import formatar_inteiro, prazo_legal
 from app.domain.models import EnvioB3, Papel, Registro, Usuario, ViaRegistro
 from app.services import b3, envelopes, eventos, registros
 from app.services.b3 import Prazo
@@ -125,7 +125,7 @@ def bloco_prazo(prazo: Prazo | None, estado: Estado):
     cor = 'negative' if prazo.dias_uteis_restantes <= 5 else 'accent'
     with bloco('Prazo legal'):
         with ui.row().classes('items-center gap-3'):
-            ui.badge(f'Restam {prazo.dias_uteis_restantes} dias úteis', color=cor).classes('text-body2 q-px-sm')
+            ui.badge(prazo_legal(prazo.dias_uteis_restantes), color=cor).classes('text-body2 q-px-sm')
             ui.label(f'Emitida em {prazo.emissao:%d/%m/%Y} · vence em {prazo.limite:%d/%m/%Y} (30 dias úteis)').classes(
                 'text-body2'
             )

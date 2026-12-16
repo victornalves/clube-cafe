@@ -60,6 +60,17 @@ def formatar_reais_curto(valor: Decimal) -> str:
     return f'R$ {formatar_reais(valor)}'
 
 
+def prazo_legal(dias_uteis: int) -> str:
+    """Quanto falta para o prazo legal, também depois de vencido: "Restam 4 dias úteis", "Vencido há 1 dia útil"."""
+    n = abs(dias_uteis)
+    unidade = 'dia útil' if n == 1 else 'dias úteis'
+    if dias_uteis < 0:
+        return f'Prazo legal vencido há {n} {unidade}'
+    if dias_uteis == 0:
+        return 'Prazo legal vence hoje'
+    return f'Resta{"" if n == 1 else "m"} {n} {unidade}'
+
+
 def email_valido(email: str) -> bool:
     return re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email or '') is not None
 

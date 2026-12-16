@@ -86,3 +86,13 @@ def test_notificacao_so_de_quem_recebeu(s, partes):
     assert inicio.avisos_nao_lidos(s, dono) == antes - 1
     comunicados.marcar_todas_lidas(s, dono)
     assert inicio.avisos_nao_lidos(s, dono) == 0
+
+
+def test_texto_do_prazo_legal_tambem_depois_de_vencido():
+    from app.domain.formatos import prazo_legal
+
+    assert prazo_legal(4) == 'Restam 4 dias úteis'
+    assert prazo_legal(1) == 'Resta 1 dia útil'
+    assert prazo_legal(0) == 'Prazo legal vence hoje'
+    assert prazo_legal(-1) == 'Prazo legal vencido há 1 dia útil'
+    assert prazo_legal(-20) == 'Prazo legal vencido há 20 dias úteis'
