@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ assunto }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0; padding:0; background:#EFEADF; -webkit-text-size-adjust:100%;">
+<!-- Pré-visualização na caixa de entrada -->
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">{{ previa }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EFEADF;">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background:#FFFFFF; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(36,32,27,.12);">
+      <!-- Cabeçalho com a marca -->
+      <tr><td style="background:#2F5A1E; padding:20px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="width:44px; height:44px; background:#FFFFFF; border-radius:22px; text-align:center; vertical-align:middle;">
+            <img src="{{ base }}/static/simbolo.png" width="32" height="34" alt="" style="display:block; margin:5px auto; border:0;">
+          </td>
+          <td style="padding-left:14px; font-family:'Cormorant Garamond', Garamond, Georgia, serif; font-size:19px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#F3F6EF;">Clube do Café</td>
+        </tr></table>
+      </td></tr>
+      <!-- Faixa do tipo de mensagem -->
+      <tr><td style="background:#E4ECDC; padding:10px 28px; font-family:'Source Sans 3', 'Segoe UI', Arial, sans-serif; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:#244716; font-weight:600;">{{ categoria }}</td></tr>
+      <!-- Conteúdo -->
+      <tr><td style="padding:30px 28px 8px; font-family:'Source Sans 3', 'Segoe UI', Arial, sans-serif; color:#24201B;">
+        <h1 style="margin:0 0 18px; font-family:'Cormorant Garamond', Garamond, Georgia, serif; font-size:27px; line-height:32px; font-weight:600; color:#24201B;">{{ titulo }}</h1>
+        <p style="margin:0 0 14px; font-size:16px; line-height:25px;">Olá, {{ primeiro_nome }},</p>
+        {% for paragrafo in paragrafos %}
+        <p style="margin:0 0 14px; font-size:16px; line-height:25px; color:#443D34;">{{ paragrafo }}</p>
+        {% endfor %}
+        {% if codigo %}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;"><tr>
+          <td style="background:#F7E8D3; border:1px solid #E5C9A0; border-radius:8px; padding:14px 26px; font-family:'SFMono-Regular', Menlo, Consolas, monospace; font-size:32px; letter-spacing:.3em; font-weight:600; color:#6B3A17;">{{ codigo }}</td>
+        </tr></table>
+        {% endif %}
+        {% if cta_url %}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 10px;"><tr>
+          <td style="background:#2F5A1E; border-radius:6px;">
+            <a href="{{ cta_url }}" target="_top" style="display:inline-block; padding:14px 26px; font-family:'Source Sans 3', 'Segoe UI', Arial, sans-serif; font-size:16px; font-weight:600; color:#FFFFFF; text-decoration:none;">{{ cta_rotulo }}</a>
+          </td>
+        </tr></table>
+        <p style="margin:0 0 18px; font-size:13px; line-height:19px; color:#5A5248;">Se o botão não abrir, copie este endereço no navegador:<br><span style="color:#2F5A1E; word-break:break-all;">{{ link_visivel }}</span></p>
+        {% endif %}
+        <p style="margin:22px 0 26px; font-size:16px; line-height:25px; color:#443D34;">Atenciosamente,<br><strong style="color:#24201B;">Clube do Café</strong></p>
+      </td></tr>
+      <!-- Segurança -->
+      <tr><td style="padding:0 28px 24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="border-top:1px solid #D9D0C1; padding-top:16px; font-family:'Source Sans 3', 'Segoe UI', Arial, sans-serif; font-size:13px; line-height:19px; color:#5A5248;">
+            O Clube do Café nunca pede sua senha nem o código de assinatura por e-mail, telefone ou WhatsApp. Na dúvida, entre direto pelo endereço do Clube, sem usar links.
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+    <!-- Rodapé -->
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px;">
+      <tr><td align="center" style="padding:18px 20px 0; font-family:'Source Sans 3', 'Segoe UI', Arial, sans-serif; font-size:12px; line-height:18px; color:#5A5248;">
+        Você recebeu esta mensagem por ter cadastro no Clube do Café ou por ter sido indicado numa proposta de adesão.<br>
+        Mensagem automática: não responda a este e-mail.
+        {% if simulado %}<br><span style="color:#6B3A17;">Simulação do MVP: nada foi enviado de verdade.</span>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

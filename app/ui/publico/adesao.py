@@ -8,15 +8,15 @@ from app.db import sessao
 from app.domain import adesao as dominio
 from app.domain.adesao import SituacaoProposta
 from app.domain.models import PropostaAdesao
-from app.services import adesao, auth, emails
+from app.services import adesao, auth
 from app.services.adesao import (
     DOCUMENTOS_ACEITE,
     VERSAO_TERMOS,
     Arquivo,
 )
-from app.services.erros import AcessoNegado, ErroDeNegocio, NaoEncontrado
+from app.services.erros import ErroDeNegocio, NaoEncontrado
 from app.ui.componentes import bloco, notificar_erros
-from app.ui.tema import INICIO, aviso_simulado, entrar_como, layout_publico, titulo_pagina
+from app.ui.tema import INICIO, aviso_simulado, layout_publico, titulo_pagina
 
 # Textos simulados; os definitivos vêm do escritório (Vinícius, reunião 5)
 TEXTOS_ACEITE = {
@@ -309,72 +309,3 @@ def _arquivo(anexo) -> Response:
         media_type=anexo.content_type,
         headers={'Content-Disposition': f'inline; filename="{anexo.nome_arquivo}"'},
     )
-
-
-@ui.page('/emails', title='E-mails simulados · Clube do Café')
-def caixa_de_emails():
-    with layout_publico():
-        try:
-            with sessao() as s:
-                lista = emails.caixa(s)
-        except AcessoNegado:
-            titulo_pagina('Página não encontrada')
-            return
-        with ui.row().classes('w-full items-end justify-between'):
-            titulo_pagina('E-mails enviados (simulado)',
-                          'Tudo o que o sistema mandaria por e-mail, mais recente primeiro. Clique no link para '
-                          'seguir o fluxo como o destinatário.')  # fmt: skip
-            ui.button('Atualizar', icon='refresh', on_click=ui.navigate.reload).props('flat no-caps')
-        if not lista:
-            ui.label('Nenhum e-mail ainda.').classes('text-grey-8')
-            return
-
-        destinatarios = {e.para_email: f'{e.para_nome} <{e.para_email}>' for e in reversed(lista)}
-        presentes = {e.tipo for e in lista}
-        tipos = {t.value: rotulo for t, rotulo in emails.ROTULO_TIPO.items() if t in presentes}
-        with ui.row().classes('w-full gap-4'):
-            para = ui.select({'': 'Todos os destinatários', **destinatarios}, value='', label='Para').classes(
-                'w-full sm:w-80'
-            )
-            tipo = ui.select({'': 'Todos os tipos', **tipos}, value='', label='Tipo').classes('w-full sm:w-72')
-        personas = {e for e, _, _ in auth.PERSONAS_DEMO}
-
-        @ui.refreshable
-        def mensagens():
-            filtrados = [
-                e
-                for e in lista
-                if (not para.value or e.para_email == para.value) and (not tipo.value or e.tipo == tipo.value)
-            ]
-            ui.label(f'{len(filtrados)} de {len(lista)} e-mails').classes('text-caption text-grey-7')
-            if not filtrados:
-                ui.label('Nenhum e-mail com esses filtros.').classes('text-grey-8')
-            for email in filtrados:
-                _email(email, email.para_email in personas)
-
-        mensagens()
-        para.on_value_change(mensagens.refresh)
-        tipo.on_value_change(mensagens.refresh)
-
-
-def _email(email, persona: bool):
-    with ui.card().classes('w-full'):
-        with ui.row().classes('w-full items-start justify-between no-wrap'):
-            with ui.column().classes('gap-0'):
-                ui.badge(emails.ROTULO_TIPO[email.tipo], color='grey-3', text_color='grey-9').classes('q-mb-xs')
-                ui.label(email.assunto).classes('text-subtitle1 text-weight-medium')
-                ui.label(f'Para {email.para_nome} <{email.para_email}>').classes('text-body2 text-grey-8')
-            ui.label(_hora(email.criado_em)).classes('text-caption text-grey-7 text-right')
-        ui.label(email.corpo).classes('text-body2')
-        if not email.link:
-            return
-        rotulo = email.rotulo_link or 'Abrir'
-        if email.registro_id and persona:
-            # O link do registro pede login: na demonstração, entra como o destinatário e já abre o registro
-            primeiro = email.para_nome.split()[0]
-            ui.button(f'{rotulo} como {primeiro}', icon='login',
-                      on_click=lambda: entrar_como(email.para_email, email.link)).props('unelevated no-caps')  # fmt: skip
-        else:
-            ui.button(rotulo, icon='open_in_new', on_click=lambda: ui.navigate.to(email.link)).props(
-                'unelevated no-caps'
-            )

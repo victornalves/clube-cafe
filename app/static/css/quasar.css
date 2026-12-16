@@ -273,3 +273,44 @@ a.cc-acao { text-decoration: none; color: inherit; }
 .cc-armazem .motivo { font-size: 13px; color: var(--caramelo-texto); }
 .cc-armazem .cc-selo { height: 24px; font-size: 13px; }
 .cc-pessoa-cartao { display: flex; flex-direction: column; gap: var(--espaco-2); border: 1px solid var(--linha); border-radius: var(--raio-sm); padding: var(--espaco-3); background: var(--superficie-2); }
+
+/* Caixa de e-mails simulada: lista à esquerda, mensagem à direita; no celular, uma coisa de cada vez */
+.cc-pagina-publica:has(.cc-caixa) { max-width: 1320px; gap: var(--espaco-4); }
+.cc-caixa { display: grid; grid-template-columns: minmax(320px, 400px) 1fr; height: calc(100vh - 250px); min-height: 520px; background: var(--superficie); border-radius: var(--raio-md); box-shadow: var(--sombra-bloco); overflow: hidden; }
+.cc-caixa-lista { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--linha); }
+.cc-caixa-filtros { display: flex; flex-direction: column; gap: var(--espaco-2); padding: var(--espaco-3); border-bottom: 1px solid var(--linha); }
+.cc-caixa-itens { flex: 1; overflow-y: auto; }
+.cc-caixa-contagem { display: block; font-size: 13px; color: var(--tinta-suave); padding: var(--espaco-2) var(--espaco-3); }
+.cc-caixa-item { display: flex; gap: var(--espaco-3); padding: var(--espaco-3); border-bottom: 1px solid var(--linha); color: inherit; text-decoration: none; border-left: 3px solid transparent; }
+.cc-caixa-item:hover { background: var(--superficie-2); }
+.cc-caixa-item:focus-visible { outline: 3px solid var(--foco); outline-offset: -3px; }
+.cc-caixa-item.ativo { background: var(--verde-claro); border-left-color: var(--verde); }
+.cc-caixa-item .avatar { width: 36px; height: 36px; flex: none; border-radius: var(--raio-pill); background: var(--marrom-claro); color: var(--marrom); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.cc-caixa-item .corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cc-caixa-item .linha1 { display: flex; align-items: baseline; gap: var(--espaco-2); }
+.cc-caixa-item .para { font-weight: 700; font-size: 15px; line-height: 20px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-caixa-item .hora { font-size: 12px; color: var(--tinta-suave); flex: none; }
+.cc-caixa-item .assunto { font-size: 14px; line-height: 19px; color: var(--tinta-media); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-caixa-item .linha3 { display: flex; gap: var(--espaco-2); align-items: center; }
+.cc-caixa-item .tipo { font-size: 12px; color: var(--tinta-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-caixa-item .canal.whatsapp { font-size: 11px; font-weight: 700; color: #0E6B3A; background: #DDF5E6; border-radius: var(--raio-pill); padding: 0 6px; flex: none; }
+.cc-caixa-leitura { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.cc-caixa-cabecalho { display: flex; flex-direction: column; gap: 6px; padding: var(--espaco-3) var(--espaco-5); border-bottom: 1px solid var(--linha); }
+.cc-caixa-cabecalho h2 { margin: 0; font-family: var(--font-marca); font-size: 24px; line-height: 28px; font-weight: 600; }
+.cc-caixa-meta { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--espaco-3); margin: 0; font-size: 14px; line-height: 20px; }
+.cc-caixa-meta dt { color: var(--tinta-suave); }
+.cc-caixa-meta dd { margin: 0; color: var(--tinta-media); overflow-wrap: anywhere; }
+.cc-caixa-dica { font-size: 13px; color: var(--caramelo-texto); }
+.cc-caixa-voltar { display: none; font-size: 15px; font-weight: 600; color: var(--verde); text-decoration: none; }
+.cc-caixa-quadro { flex: 1; width: 100%; border: 0; background: var(--papel); min-height: 0; }
+.cc-caixa-vazia { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--espaco-2); color: var(--tinta-suave); }
+@media (max-width: 899px) {
+  .cc-caixa { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  .cc-caixa-lista { border-right: 0; min-width: 0; }
+  .cc-caixa-itens { overflow: visible; }
+  .cc-caixa.com-mensagem .cc-caixa-lista, .cc-caixa:not(.com-mensagem) .cc-caixa-leitura { display: none; }
+  .cc-caixa.com-mensagem ~ * { display: none; }
+  .cc-caixa-quadro { height: 78vh; flex: none; }
+  .cc-caixa-voltar { display: inline-block; }
+  .cc-pagina-publica:has(.cc-caixa.com-mensagem) .cc-caixa-topo { display: none !important; }
+}

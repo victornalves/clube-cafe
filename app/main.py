@@ -27,6 +27,7 @@ from app.ui.membro import (
 )
 from app.ui.membro import paginas as membro  # noqa: F401
 from app.ui.publico import adesao as publico_adesao  # noqa: F401
+from app.ui.publico import caixa as publico_caixa  # noqa: F401
 
 STATIC = Path(__file__).parent / 'static'
 app.add_static_files('/static', STATIC)
