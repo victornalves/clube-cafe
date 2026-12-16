@@ -7,11 +7,19 @@ from nicegui import ui
 from app.db import sessao
 from app.domain.estados import NOME_INTERNO, VISAO_MEMBRO, Estado
 from app.domain.formatos import formatar_inteiro
-from app.domain.models import EnvioB3, Papel, Registro, Usuario
+from app.domain.models import EnvioB3, Papel, Registro, Usuario, ViaRegistro
 from app.services import b3, envelopes, eventos, registros
 from app.services.b3 import Prazo
 from app.services.erros import NaoEncontrado
-from app.ui.componentes import bloco, detalhes_registro, notificar_erros, selo_estado, valor_total
+from app.ui.componentes import (
+    CLASSE_SELO,
+    bloco,
+    cabecalho,
+    detalhes_registro,
+    notificar_erros,
+    selo_estado,
+    valor_total,
+)
 from app.ui.membro.detalhe import assinaturas_envelope, documentos_envelope, hora
 from app.ui.membro.liquidacao import COM_REGISTRO
 from app.ui.membro.liquidacao import painel as painel_liquidacao
@@ -20,28 +28,46 @@ from app.ui.tema import pagina, titulo_pagina
 
 COLUNAS = [
     {'name': 'numero', 'label': 'Número', 'field': 'numero', 'align': 'left', 'sortable': True},
-    {'name': 'vendedor', 'label': 'Vendedor', 'field': 'vendedor', 'align': 'left', 'sortable': True},
-    {'name': 'comprador', 'label': 'Comprador', 'field': 'comprador', 'align': 'left', 'sortable': True},
+    {'name': 'partes', 'label': 'Vendedor → comprador', 'field': 'vendedor', 'align': 'left', 'sortable': True},
     {'name': 'sacas', 'label': 'Sacas', 'field': 'sacas', 'align': 'right'},
     {'name': 'valor', 'label': 'Valor total', 'field': 'valor', 'align': 'right'},
-    {'name': 'interno', 'label': 'Situação interna', 'field': 'interno', 'align': 'left', 'sortable': True},
-    {'name': 'membro', 'label': 'Membro vê', 'field': 'membro', 'align': 'left'},
-    {'name': 'atualizado', 'label': 'Atualizado', 'field': 'atualizado', 'align': 'left', 'sortable': True},
+    {'name': 'interno', 'label': 'Situação', 'field': 'interno', 'align': 'left', 'sortable': True},
+    {'name': 'atualizado', 'label': 'Atualizado', 'field': 'ordem', 'align': 'left', 'sortable': True},
 ]
+SLOT_NUMERO = """
+<q-td :props="props">
+  <div>{{ props.value }}</div>
+  <div class="text-caption text-grey-7" style="font-family: var(--font-interface)">via {{ props.row.via }}</div>
+</q-td>"""
+SLOT_PARTES = """
+<q-td :props="props">
+  <div>{{ props.row.vendedor }}</div>
+  <div class="text-caption text-grey-8">→ {{ props.row.comprador }}</div>
+</q-td>"""
+SLOT_SITUACAO = """
+<q-td :props="props">
+  <span :class="'cc-selo ' + props.row.classe">{{ props.value }}</span>
+  <div v-if="props.row.membro !== props.value" class="text-caption text-grey-7 q-mt-xs">membro vê: {{ props.row.membro }}</div>
+</q-td>"""
+SLOT_ATUALIZADO = """<q-td :props="props">{{ props.row.atualizado }}</q-td>"""
 
 
 def _linha(r: Registro) -> dict:
+    interno, membro = NOME_INTERNO[r.estado], VISAO_MEMBRO[r.estado]
     return {
         'id': r.id,
         'numero': r.numero,
+        'via': 'B3' if r.via == ViaRegistro.B3 else 'Clube',
         'vendedor': r.vendedor.nome,
         'comprador': r.comprador.nome,
         'sacas': formatar_inteiro(r.sacas) if r.sacas else '—',
         'valor': valor_total(r),
         'estado': r.estado.value,
-        'interno': NOME_INTERNO[r.estado],
-        'membro': VISAO_MEMBRO[r.estado],
+        'interno': interno,
+        'membro': membro,
+        'classe': CLASSE_SELO.get(interno, CLASSE_SELO.get(membro, 'rascunho')),
         'atualizado': r.atualizado_em.astimezone().strftime('%d/%m/%Y %H:%M'),
+        'ordem': r.atualizado_em.isoformat(),
     }
 
 
@@ -50,29 +76,46 @@ def todos(operador: Usuario):
     with sessao() as s:
         linhas = [_linha(r) for r in registros.listar(s, operador)]
 
-    titulo_pagina(
+    cabecalho(
         'Todos os registros',
         'Contratos de todos os membros. Aqui a situação aparece completa, não a versão simplificada que o membro vê.',
     )
     with ui.row().classes('w-full items-center gap-4'):
         situacao = (
-            ui.select({'': 'Todas', **{e.value: NOME_INTERNO[e] for e in Estado}}, value='', label='Situação interna')
+            ui.select({'': 'Todas', **{e.value: NOME_INTERNO[e] for e in Estado}}, value='', label='Situação')
             .props('outlined dense')
             .classes('w-60')
         )
-        busca = ui.input(placeholder='Buscar por número ou membro').props('outlined dense clearable').classes('w-72')
+        via = (
+            ui.select({'': 'B3 e Clube', 'B3': 'Via B3', 'Clube': 'Via Clube'}, value='', label='Onde registra')
+            .props('outlined dense')
+            .classes('w-44')
+        )
+        busca = (
+            ui.input(placeholder='Buscar por número ou membro')
+            .props('outlined dense clearable prepend-icon=search')
+            .classes('col-grow')
+        )
         contagem = ui.label().classes('text-caption text-grey-7')
 
-    tabela = ui.table(columns=COLUNAS, rows=linhas, row_key='id', pagination=25).props('flat bordered')
+    tabela = ui.table(columns=COLUNAS, rows=linhas, row_key='id', pagination=25).props('flat')
     tabela.classes('w-full cursor-pointer')
+    tabela.add_slot('body-cell-numero', SLOT_NUMERO)
+    tabela.add_slot('body-cell-partes', SLOT_PARTES)
+    tabela.add_slot('body-cell-interno', SLOT_SITUACAO)
+    tabela.add_slot('body-cell-atualizado', SLOT_ATUALIZADO)
     tabela.bind_filter_from(busca, 'value')
     tabela.on('rowClick', lambda e: ui.navigate.to(f'/backoffice/registros/{e.args[1]["id"]}'))
 
     def filtrar():
-        tabela.rows = [r for r in linhas if not situacao.value or r['estado'] == situacao.value]
+        tabela.rows = [
+            r for r in linhas
+            if (not situacao.value or r['estado'] == situacao.value) and (not via.value or r['via'] == via.value)
+        ]  # fmt: skip
         contagem.text = f'{len(tabela.rows)} de {len(linhas)} registros'
 
     situacao.on_value_change(filtrar)
+    via.on_value_change(filtrar)
     filtrar()
 
 
