@@ -61,11 +61,98 @@
 
   <h2>Entrega e liquidação</h2>
   <dl class="ficha">
-    <dt>Situação</dt><dd><span class="estado e-registrado">Registrado</span> &nbsp;<span class="discreto">o que vem depois ainda está em definição</span></dd>
+    <dt>Situação</dt><dd><span class="estado e-registrado">Registrado</span><sup class="nota-ref"><a href="#nota-1" id="ref-1">1</a></sup></dd>
     <dt>Entrega</dt><dd>Em setembro de 2026, em qualquer dia de 01/09 a 30/09</dd>
-    <dt>Amostra</dt><dd>O armazém separa a amostra lacrada e a remete para aprovação. <a href="20-amostras.html">Ver o fluxo da amostra</a></dd>
-    <dt>Troca de partes</dt><dd>Alguém pode assumir o contrato no lugar de uma das partes. <a href="23-trocar-partes.html">Pedir troca de partes</a></dd>
+    <dt>Armazém</dt><dd>Armazéns Gerais Varginha — Varginha/MG</dd>
+    <dt>Seu lado</dt><dd>Vendedor (emitente da CPR)</dd>
   </dl>
+
+  <h2>O que você pode fazer agora<sup class="nota-ref"><a href="#nota-2" id="ref-2">2</a></sup></h2>
+  <div class="caixa caixa-aviso">
+    <p class="sem-margem-topo" style="margin-bottom:0"><strong>Só no mockup, todas as ações aparecem juntas.</strong> No produto, cada uma aparece só no momento certo do contrato e para o lado certo (coluna "Quando aparece").<sup class="nota-ref"><a href="#nota-3" id="ref-3">3</a></sup></p>
+  </div>
+
+  <h3>Se tudo correr bem</h3>
+  <div class="rolagem">
+    <table>
+      <thead>
+        <tr><th>Ação</th><th>Quem</th><th>Quando aparece</th><th>O que acontece</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a class="botao" href="24-informar-entrega.html">Informar entrega no armazém</a></td>
+          <td>Vendedor</td>
+          <td>A partir do mês de entrega</td>
+          <td>Você informa a data e anexa o recibo do armazém (ou o certificado de depósito, se o armazém geral emitir). O comprador é avisado. Situação: <span class="estado e-processando">Em entrega</span><sup class="nota-ref"><a href="#nota-4" id="ref-4">4</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="25-amostra-membro.html">Acompanhar amostra</a></td>
+          <td>Os dois</td>
+          <td>Depois da entrega</td>
+          <td>O armazém separa a amostra lacrada e a remete para aprovação. Leva ao fluxo da amostra.</td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="26-confirmar-pagamento.html">Confirmar recebimento do pagamento</a></td>
+          <td>Vendedor</td>
+          <td>Depois da amostra aprovada. Não aparece se o pagamento foi marcado como adiantado</td>
+          <td>Você confirma que recebeu do comprador. Fecha o lado financeiro.<sup class="nota-ref"><a href="#nota-5" id="ref-5">5</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="27-confirmar-liquidacao.html">Confirmar liquidação</a></td>
+          <td>Os dois</td>
+          <td>Depois de entrega e pagamento</td>
+          <td>O contrato é dado como cumprido e o clube dá baixa da CPR na B3. Situação: <span class="estado e-registrado">Liquidado</span><sup class="nota-ref"><a href="#nota-6" id="ref-6">6</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="28-liquidacao-antecipada.html">Pedir liquidação antecipada</a></td>
+          <td>Os dois</td>
+          <td>Antes do mês de entrega</td>
+          <td>A mesma sequência, adiantada: a outra parte precisa aceitar.<sup class="nota-ref"><a href="#nota-7" id="ref-7">7</a></sup></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Se algo não correr bem</h3>
+  <div class="rolagem">
+    <table>
+      <thead>
+        <tr><th>Ação</th><th>Quem</th><th>Quando aparece</th><th>O que acontece</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a class="botao-secundario" href="29-pedir-ajuste.html">Pedir prorrogação ou ajuste</a></td>
+          <td>Os dois</td>
+          <td>Antes do vencimento</td>
+          <td>Propõe um aditivo de prazo, local ou quantidade. A outra parte aceita e as duas assinam.<sup class="nota-ref"><a href="#nota-8" id="ref-8">8</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="23-trocar-partes.html">Trocar partes</a></td>
+          <td>Os dois</td>
+          <td>Antes da entrega</td>
+          <td>Alguém assume o contrato no lugar de uma das partes.<sup class="nota-ref"><a href="#nota-9" id="ref-9">9</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="30-propor-distrato.html">Propor distrato / washout</a></td>
+          <td>Os dois</td>
+          <td>Antes da entrega</td>
+          <td>Cria um registro paralelo, vinculado a este, que o encerra. Situação, depois de assinado: <span class="estado e-cancelado">Distratado</span><sup class="nota-ref"><a href="#nota-10" id="ref-10">10</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-secundario" href="25b-amostra-reprovada.html">Amostra reprovada: renegociar ou desfazer</a></td>
+          <td>Os dois</td>
+          <td>Depois de uma amostra reprovada</td>
+          <td>Duas saídas: um aditivo de preço para a qualidade entregue, ou o distrato.<sup class="nota-ref"><a href="#nota-11" id="ref-11">11</a></sup></td>
+        </tr>
+        <tr>
+          <td><a class="botao-perigo" href="31-informar-problema.html">Informar problema na entrega ou no pagamento</a></td>
+          <td>A parte prejudicada</td>
+          <td>Depois do vencimento, sem entrega ou sem pagamento</td>
+          <td>Abre uma ocorrência para o backoffice do clube e mostra como acionar a arbitragem. Situação: <span class="estado e-falha">Em ocorrência</span><sup class="nota-ref"><a href="#nota-12" id="ref-12">12</a></sup></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
   <h2>Documento</h2>
   <p><a href="#">Baixar o contrato assinado em PDF</a> · <a href="#">Baixar o comprovante das assinaturas</a> · <a href="#">Baixar o comprovante de registro na B3</a></p>
@@ -75,8 +162,19 @@
   <aside class="notas-rodape" aria-label="Notas do mockup">
     <h2>Notas do mockup</h2>
     <ol>
-    <li id="nota-1"><strong>Em aberto (reunião 3).</strong> Quando chega o mês e ano de entrega, o registro continua "Registrado" para sempre, ou ganha um status posterior (em entrega, liquidado, vencido)? Os status do registro precisam ser mapeados a partir do processo da B3.</li>
-    <li id="nota-2"><strong>Em aberto.</strong> Como um registro é alterado: liquidação preliminar (antecipada) da CPR, ou em dia. E depois de registrado, o contrato ainda pode ser cancelado ou alterado pelo membro? O clube acompanha o cumprimento ou a responsabilidade termina no registro?</li>
+    <li id="nota-1"><strong>Em aberto (reunião 3, pendência 1.52).</strong> Quando chega o mês e ano de entrega, o registro continua "Registrado" para sempre, ou ganha um status posterior? Proposta nossa, usada nas ações abaixo: <strong>Registrado → Em entrega → Liquidado</strong>, com as saídas <strong>Distratado</strong> e <strong>Em ocorrência</strong>. Os status precisam ser conferidos com o processo da B3.</li>
+    <li id="nota-2"><strong>Em aberto (1.53).</strong> Depois de registrado, o contrato ainda pode ser cancelado ou alterado pelo membro? O clube acompanha o cumprimento ou a responsabilidade termina no registro? Todas as ações abaixo pressupõem que o clube acompanha até a liquidação.</li>
+    <li id="nota-3"><strong>Ajuste de 23/10/2026, para revisar com o cliente.</strong> Ações sugeridas para a liquidação, com sucesso ou insucesso. Cada uma tem a sua tela (24 a 31), desenhada sobre uma variação assumida, descrita nas notas de cada tela.</li>
+    <li id="nota-4"><strong>Informar entrega.</strong> Em aberto: quem informa a entrega, o vendedor ou o próprio armazém; e se o armazém geral emite certificado de depósito (CDA/WA) para o café do clube.</li>
+    <li id="nota-5"><strong>Pagamento.</strong> O pagamento acontece fora da plataforma; aqui só se registra que aconteceu. Liga com a opção "pagamento já adiantado" do registro (1.44).</li>
+    <li id="nota-6"><strong>Liquidação e baixa na B3.</strong> Em aberto: basta uma das partes confirmar, ou as duas? A baixa da CPR na B3 é feita pelo escritório, como Agente de Registro (2.10)?</li>
+    <li id="nota-7"><strong>Liquidação antecipada (1.53).</strong> Falta confirmar se cabe em CPR física (1.36, 2.21).</li>
+    <li id="nota-8"><strong>Prorrogação ou ajuste (RN-77).</strong> Depois de Registrado, aditivo é aditamento na B3, uma operação separada, hoje fora do MVP.</li>
+    <li id="nota-9"><strong>Troca de partes (1.54, 2.28).</strong> Aditivo ou distrato com novo contrato, ver tela 23.</li>
+    <li id="nota-10"><strong>Distrato / washout (1.41, 2.26).</strong> Em discussão pelo time: nome, valor a pagar, quem propõe, quem assina, e o que acontece com a CPR na B3.</li>
+    <li id="nota-11"><strong>Amostra reprovada (1.39, RN-132).</strong> Falta saber se existe tolerância de reclassificação, ou se o negócio cai.</li>
+    <li id="nota-12"><strong>Ocorrência e arbitragem (RN-133).</strong> A arbitragem de litígio roda fora da plataforma; o clube só registra a ocorrência e orienta. Em aberto: o que o backoffice faz com a ocorrência, e se ela pesa no limite ou no histórico do membro.</li>
+    </ol>
     </ol>
   </aside>
 

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propor distrato — Mockup tela 30</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="barra-mockup">
+  <span class="etiqueta">Mockup</span>
+  <span class="tela">Tela 30 · Propor distrato / washout (membro)</span>
+  <a href="index.html">Índice das telas</a>
+</div>
+
+<main class="pagina">
+
+  <header class="topo">
+    <div class="marca">Clube do Café</div>
+    <div class="usuario">José Ribamar Andrade · Fazenda Santa Luzia, Varginha/MG</div>
+    <nav class="menu" aria-label="Menu do membro">
+      <a class="atual" href="04-meus-registros.html">Meus registros</a>
+      <a href="11-minha-conta.html">Minha conta</a>
+      <a href="03-login.html">Sair</a>
+    </nav>
+  </header>
+
+  <p class="trilha"><a href="04-meus-registros.html">Meus registros</a> › <a href="10b-detalhe-registro-concluido.html">CRTC-2026-0344</a> › Distrato</p>
+
+  <h1>Propor distrato</h1>
+  <p class="subtitulo">Desfazer o contrato de comum acordo. O distrato é um registro novo, vinculado a este, e encerra o contrato quando as duas partes assinarem.</p>
+
+  <dl class="ficha">
+    <dt>Contrato</dt><dd>CRTC-2026-0344 · registrado na B3 sob o nº 2026081400047912</dd>
+    <dt>Partes</dt><dd>José Ribamar Andrade (vendedor, você) · Exportadora Monte Verde Ltda (comprador)</dd>
+    <dt>Objeto</dt><dd>600 sacas de 60 kg de café arábica · R$ 1.610,00 por saca · R$ 966.000,00</dd>
+    <dt>Entrega</dt><dd>Setembro de 2026 · Armazéns Gerais Varginha — Varginha/MG</dd>
+  </dl>
+
+  <form action="09-assinatura.html" method="get">
+    <fieldset>
+      <legend>Valor do distrato</legend>
+      <p class="discreto sem-margem-topo">Quem desiste paga à outra parte a diferença entre o preço do contrato e o preço de mercado hoje, vezes a quantidade.<sup class="nota-ref"><a href="#nota-2" id="ref-2">2</a></sup></p>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="preco-ref">Preço de referência hoje (R$ por saca)</label>
+          <input type="text" id="preco-ref" name="preco-ref" value="1.700,00">
+          <span class="ajuda ajuda-abaixo">Sugestão: indicador do mercado do dia. As partes podem combinar outro.</span>
+        </div>
+        <div class="campo">
+          <label for="quem-paga">Quem paga</label>
+          <select id="quem-paga" name="quem-paga">
+            <option selected>Vendedor paga ao comprador</option>
+            <option>Comprador paga ao vendedor</option>
+            <option>Ninguém paga</option>
+          </select>
+        </div>
+      </div>
+      <dl class="ficha">
+        <dt>Cálculo</dt><dd>(R$ 1.700,00 − R$ 1.610,00) × 600 sacas</dd>
+        <dt>Valor do distrato</dt><dd><strong>R$ 54.000,00</strong>, pagos por você à Exportadora Monte Verde</dd>
+      </dl>
+    </fieldset>
+
+    <div class="campo" style="max-width:44rem">
+      <label for="motivo-distrato">Motivo (a outra parte lê)</label>
+      <textarea id="motivo-distrato" rows="3"></textarea>
+    </div>
+
+    <div class="caixa">
+      <h3 class="sem-margem-topo">Como segue</h3>
+      <ol style="margin-bottom:0">
+        <li>O sistema cria o distrato <strong>DST-2026-0344</strong>, vinculado a este contrato.</li>
+        <li>A Exportadora Monte Verde aceita ou recusa os valores.</li>
+        <li>Se aceitar, as duas partes assinam o distrato pelo envelope de assinatura.</li>
+        <li>O contrato passa para <span class="estado e-cancelado">Distratado</span> e o clube pede a baixa da CPR na B3.<sup class="nota-ref"><a href="#nota-1" id="ref-1">1</a></sup></li>
+      </ol>
+    </div>
+
+    <div class="acoes">
+      <button class="botao" type="submit">Enviar proposta de distrato</button>
+      <a class="botao-secundario" href="10b-detalhe-registro-concluido.html">Cancelar</a>
+    </div>
+  </form>
+
+  <a class="link-voltar" href="10b-detalhe-registro-concluido.html">Voltar para o contrato</a>
+
+  <aside class="notas-rodape" aria-label="Notas do mockup">
+    <h2>Notas do mockup</h2>
+    <ol>
+    <li id="nota-1"><strong>Variação assumida (1.41, 2.26).</strong> O distrato é um registro paralelo, vinculado, que as duas partes assinam com certificado. Não passa pelo comitê nem pelo backoffice. Depois de assinado, a CPR original recebe baixa na B3, sem novo registro. Nome, rito e efeito na B3 seguem em discussão.</li>
+    <li id="nota-2"><strong>Variação assumida (1.36, 2.21).</strong> Washout pela diferença de mercado, como nas bolsas de café. O valor é pago fora da plataforma; aqui só se registra. O indicador de referência (ex.: CEPEA, ICE) ainda não foi escolhido.</li>
+    <li id="nota-hist"><strong>Histórico da tela.</strong> Nova, 23/10/2026. Faz parte das ações de liquidação da tela 10b.</li>
+    </ol>
+  </aside>
+
+</main>
+</body>
+</html>

@@ -93,11 +93,11 @@
         </div>
         <div class="campo">
           <label for="armazem-credenciado">Armazém de entrega</label>
-            <span class="ajuda">Só armazéns gerais credenciados: guardam o café e não negociam.</span>
-          <select id="armazem-credenciado" name="armazem-credenciado">
+          <select id="armazem-credenciado" name="armazem-credenciado" aria-describedby="ajuda-armazem">
             <option selected>Armazéns Gerais Varginha</option>
             <option>Armazéns Gerais Três Pontas</option>
           </select>
+          <span class="ajuda ajuda-abaixo" id="ajuda-armazem">Só armazéns gerais credenciados: guardam o café e não negociam.</span>
         </div>
       </div>
       <p class="discreto" style="margin-top:-.4rem">Armazéns gerais credenciados: <a href="18-armazens.html">ver cadastro completo</a>.</p>
@@ -105,7 +105,7 @@
       <div class="campo">
       <label for="mes-entrega">Prazo de entrega (mês e ano)</label>
       <span class="ajuda">A entrega pode acontecer em qualquer dia do mês de referência, do primeiro ao último.</span>
-      <div class="linha-campos">
+      <div class="mes-ano">
         <select id="mes-entrega" name="mes-entrega" aria-label="Mês">
           <option>Novembro</option><option selected>Dezembro</option><option>Janeiro</option>
         </select>

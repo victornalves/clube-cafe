@@ -159,6 +159,7 @@ legend { font-weight: 700; padding: 0 .4rem; }
 .campo { margin-bottom: 1.1rem; max-width: 34rem; }
 .campo label { display: block; font-weight: 700; margin-bottom: .25rem; }
 .campo .ajuda { display: block; font-size: .87rem; color: #444; margin-bottom: .3rem; }
+.campo .ajuda-abaixo { margin: .3rem 0 0; }
 input[type="text"], input[type="email"], input[type="tel"], input[type="password"],
 input[type="date"], input[type="number"], select, textarea {
   width: 100%;
@@ -177,6 +178,9 @@ textarea { min-height: 6rem; }
 
 .linha-campos { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .linha-campos .campo { flex: 1 1 14rem; }
+.mes-ano { display: flex; gap: .6rem; }
+.mes-ano select { flex: 2 1 0; min-width: 0; }
+.mes-ano select + select { flex-grow: 1; }
 
 /* ---------- botões ---------- */
 

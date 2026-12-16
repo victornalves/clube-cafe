@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informar problema — Mockup tela 31</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="barra-mockup">
+  <span class="etiqueta">Mockup</span>
+  <span class="tela">Tela 31 · Informar problema na entrega ou no pagamento (membro)</span>
+  <a href="index.html">Índice das telas</a>
+</div>
+
+<main class="pagina">
+
+  <header class="topo">
+    <div class="marca">Clube do Café</div>
+    <div class="usuario">José Ribamar Andrade · Fazenda Santa Luzia, Varginha/MG</div>
+    <nav class="menu" aria-label="Menu do membro">
+      <a class="atual" href="04-meus-registros.html">Meus registros</a>
+      <a href="11-minha-conta.html">Minha conta</a>
+      <a href="03-login.html">Sair</a>
+    </nav>
+  </header>
+
+  <p class="trilha"><a href="04-meus-registros.html">Meus registros</a> › <a href="10b-detalhe-registro-concluido.html">CRTC-2026-0344</a> › Informar problema</p>
+
+  <h1>Informar problema</h1>
+  <p class="subtitulo">Avise o clube quando a outra parte não cumprir o contrato. Abre uma ocorrência para o backoffice.</p>
+
+  <dl class="ficha">
+    <dt>Contrato</dt><dd>CRTC-2026-0344 · registrado na B3 sob o nº 2026081400047912</dd>
+    <dt>Partes</dt><dd>José Ribamar Andrade (vendedor, você) · Exportadora Monte Verde Ltda (comprador)</dd>
+    <dt>Objeto</dt><dd>600 sacas de 60 kg de café arábica · R$ 1.610,00 por saca · R$ 966.000,00</dd>
+    <dt>Entrega</dt><dd>Setembro de 2026 · Armazéns Gerais Varginha — Varginha/MG</dd>
+  </dl>
+
+  <form action="10b-detalhe-registro-concluido.html" method="get">
+    <fieldset>
+      <legend>O que aconteceu</legend>
+      <div class="campo-opcao">
+        <input type="radio" id="p-pagamento" name="problema" checked>
+        <label for="p-pagamento"><strong>Não recebi o pagamento</strong> no prazo combinado.</label>
+      </div>
+      <div class="campo-opcao">
+        <input type="radio" id="p-parcial" name="problema">
+        <label for="p-parcial"><strong>Recebi só uma parte</strong> do pagamento.</label>
+      </div>
+      <div class="campo-opcao">
+        <input type="radio" id="p-retirada" name="problema">
+        <label for="p-retirada"><strong>O comprador não retirou o café</strong> do armazém.</label>
+      </div>
+      <div class="campo-opcao">
+        <input type="radio" id="p-outro" name="problema">
+        <label for="p-outro"><strong>Outro problema.</strong></label>
+      </div>
+      <p class="discreto">Do lado do comprador, as opções são: não houve entrega, entrega parcial, ou café diferente do combinado.</p>
+    </fieldset>
+
+    <div class="campo" style="max-width:44rem">
+      <label for="descricao">Descreva o que aconteceu</label>
+      <textarea id="descricao" rows="4">Entreguei e a amostra foi aprovada em 18/09. Até hoje não recebi o pagamento, que venceu em 25/09.</textarea>
+    </div>
+
+    <div class="dropzone">
+      <strong>Anexos (opcional)</strong>
+      Mensagens, comprovantes, laudos. PDF, JPG ou PNG, até 10 MB cada.
+      <div class="acoes" style="justify-content:center;margin-top:.6rem">
+        <a class="botao-secundario" href="31-informar-problema.html">Selecionar arquivos</a>
+      </div>
+    </div>
+
+    <div class="caixa">
+      <h3 class="sem-margem-topo">O que acontece depois</h3>
+      <ol style="margin-bottom:0">
+        <li>O contrato passa para <span class="estado e-falha">Em ocorrência</span>. A Exportadora Monte Verde é avisada.</li>
+        <li>O backoffice do clube fala com as duas partes em até 2 dias úteis e tenta um acordo.<sup class="nota-ref"><a href="#nota-1" id="ref-1">1</a></sup></li>
+        <li>Sem acordo, a disputa vai para a arbitragem prevista no contrato, fora da plataforma. O clube envia a vocês o histórico e os documentos do contrato.<sup class="nota-ref"><a href="#nota-2" id="ref-2">2</a></sup></li>
+      </ol>
+    </div>
+
+    <div class="acoes">
+      <button class="botao-perigo" type="submit">Abrir ocorrência</button>
+      <a class="botao-secundario" href="10b-detalhe-registro-concluido.html">Cancelar</a>
+    </div>
+  </form>
+
+  <a class="link-voltar" href="10b-detalhe-registro-concluido.html">Voltar para o contrato</a>
+
+  <aside class="notas-rodape" aria-label="Notas do mockup">
+    <h2>Notas do mockup</h2>
+    <ol>
+    <li id="nota-1"><strong>Variação assumida (1.71).</strong> O backoffice media antes da arbitragem, com prazo de 2 dias úteis para o primeiro contato. A ocorrência fica no histórico do membro que não cumpriu e aparece para a cúpula na análise de limite (tela 21). Nenhum dos dois pontos foi confirmado.</li>
+    <li id="nota-2"><strong>RN-133.</strong> O serviço de arbitragem de litígio roda fora da plataforma. Falta definir qual câmara e como a cláusula aparece no contrato.</li>
+    <li id="nota-3"><strong>Não desenhado.</strong> A fila de ocorrências no backoffice. Seria uma tela irmã da fila de pendências (tela 15).</li>
+    <li id="nota-hist"><strong>Histórico da tela.</strong> Nova, 23/10/2026. Faz parte das ações de liquidação da tela 10b.</li>
+    </ol>
+  </aside>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amostra reprovada — Mockup tela 25b</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="barra-mockup">
+  <span class="etiqueta">Mockup</span>
+  <span class="tela">Tela 25b · Amostra reprovada: renegociar ou desfazer (membro)</span>
+  <a href="index.html">Índice das telas</a>
+</div>
+
+<main class="pagina">
+
+  <header class="topo">
+    <div class="marca">Clube do Café</div>
+    <div class="usuario">José Ribamar Andrade · Fazenda Santa Luzia, Varginha/MG</div>
+    <nav class="menu" aria-label="Menu do membro">
+      <a class="atual" href="04-meus-registros.html">Meus registros</a>
+      <a href="11-minha-conta.html">Minha conta</a>
+      <a href="03-login.html">Sair</a>
+    </nav>
+  </header>
+
+  <p class="trilha"><a href="04-meus-registros.html">Meus registros</a> › <a href="10b-detalhe-registro-concluido.html">CRTC-2026-0344</a> › Amostra</p>
+
+  <h1>Amostra reprovada</h1>
+  <p class="subtitulo">A qualidade encontrada pelo árbitro é diferente da combinada. Escolha como seguir com o comprador.</p>
+
+  <ol class="etapas">
+    <li>Entrega ✓</li>
+    <li aria-current="step">Amostra</li>
+    <li>Pagamento</li>
+    <li>Liquidação</li>
+  </ol>
+
+  <h2>Resultado da classificação</h2>
+  <div class="rolagem">
+    <table>
+      <thead><tr><th>Item</th><th>Combinado no contrato</th><th>Encontrado</th></tr></thead>
+      <tbody>
+        <tr><td>Bebida</td><td>Dura</td><td><strong>Riada</strong></td></tr>
+        <tr><td>Tipo</td><td>Tipo 6</td><td><strong>Tipo 7</strong></td></tr>
+        <tr><td>Peneira</td><td>16 acima</td><td>16 acima</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="caixa caixa-erro">
+    <p class="sem-margem-topo" style="margin-bottom:0"><span class="estado e-falha">Reprovada</span> &nbsp;Laudo do árbitro Joaquim Patrício Nogueira, 18/09/2026. <a href="#">Baixar o laudo</a></p>
+  </div>
+
+  <form action="10b-detalhe-registro-concluido.html" method="get">
+    <fieldset>
+      <legend>Como seguir</legend>
+      <div class="campo-opcao">
+        <input type="radio" id="op-desagio" name="como" checked>
+        <label for="op-desagio"><strong>Renegociar o preço.</strong> Propor um desconto por saca para a qualidade entregue. Vira um aditivo, assinado pelas duas partes.<sup class="nota-ref"><a href="#nota-1" id="ref-1">1</a></sup></label>
+      </div>
+      <div class="campo" style="margin-left:1.7rem">
+        <label for="desconto">Desconto por saca (R$)</label>
+        <input type="text" id="desconto" name="desconto" value="85,00">
+        <span class="ajuda ajuda-abaixo">Novo preço: R$ 1.525,00 por saca · novo total: R$ 915.000,00.</span>
+      </div>
+      <div class="campo-opcao">
+        <input type="radio" id="op-contraprova" name="como">
+        <label for="op-contraprova"><strong>Pedir contraprova.</strong> Uma segunda amostra lacrada é classificada por outro árbitro. O custo fica com quem pediu.<sup class="nota-ref"><a href="#nota-2" id="ref-2">2</a></sup></label>
+      </div>
+      <div class="campo-opcao">
+        <input type="radio" id="op-desfazer" name="como">
+        <label for="op-desfazer"><strong>Desfazer o negócio.</strong> Abre um distrato vinculado a este contrato (<a href="30-propor-distrato.html">tela 30</a>).</label>
+      </div>
+    </fieldset>
+
+    <div class="campo" style="max-width:44rem">
+      <label for="mensagem">Mensagem para o comprador (opcional)</label>
+      <textarea id="mensagem" rows="3"></textarea>
+    </div>
+
+    <div class="caixa">
+      <p class="sem-margem-topo" style="margin-bottom:0">A Exportadora Monte Verde recebe a proposta e pode aceitar, recusar ou fazer outra. Se aceitar o desconto, as duas partes assinam o aditivo pelo envelope de assinatura, com certificado digital.</p>
+    </div>
+
+    <div class="acoes">
+      <button class="botao" type="submit">Enviar proposta ao comprador</button>
+      <a class="botao-secundario" href="10b-detalhe-registro-concluido.html">Voltar</a>
+    </div>
+  </form>
+
+  <a class="link-voltar" href="10b-detalhe-registro-concluido.html">Voltar para o contrato</a>
+
+  <aside class="notas-rodape" aria-label="Notas do mockup">
+    <h2>Notas do mockup</h2>
+    <ol>
+    <li id="nota-1"><strong>Variação assumida (1.39, RN-132).</strong> Existe tolerância: as partes podem renegociar o preço (deságio) em vez de desfazer o negócio. Na B3, mudar o preço de CPR registrada é aditamento, hoje fora do MVP.</li>
+    <li id="nota-2"><strong>Variação assumida.</strong> Existe contraprova com outro árbitro. Falta confirmar se o clube oferece isso, e quem paga.</li>
+    <li id="nota-3"><strong>Quem vê esta tela.</strong> As duas partes. Aqui, do lado do vendedor; o comprador vê a mesma tela, com a proposta do vendedor para aceitar ou responder.</li>
+    <li id="nota-hist"><strong>Histórico da tela.</strong> Nova, 23/10/2026. Faz parte das ações de liquidação da tela 10b.</li>
+    </ol>
+  </aside>
+
+</main>
+</body>
+</html>

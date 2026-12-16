@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirmar liquidação — Mockup tela 27</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="barra-mockup">
+  <span class="etiqueta">Mockup</span>
+  <span class="tela">Tela 27 · Confirmar liquidação do contrato (membro)</span>
+  <a href="index.html">Índice das telas</a>
+</div>
+
+<main class="pagina">
+
+  <header class="topo">
+    <div class="marca">Clube do Café</div>
+    <div class="usuario">José Ribamar Andrade · Fazenda Santa Luzia, Varginha/MG</div>
+    <nav class="menu" aria-label="Menu do membro">
+      <a class="atual" href="04-meus-registros.html">Meus registros</a>
+      <a href="11-minha-conta.html">Minha conta</a>
+      <a href="03-login.html">Sair</a>
+    </nav>
+  </header>
+
+  <p class="trilha"><a href="04-meus-registros.html">Meus registros</a> › <a href="10b-detalhe-registro-concluido.html">CRTC-2026-0344</a> › Liquidação</p>
+
+  <h1>Confirmar liquidação</h1>
+  <p class="subtitulo">Entrega, amostra e pagamento estão confirmados. Falta as duas partes darem o contrato como cumprido.</p>
+
+  <ol class="etapas">
+    <li>Entrega ✓</li>
+    <li>Amostra ✓</li>
+    <li>Pagamento ✓</li>
+    <li aria-current="step">Liquidação</li>
+  </ol>
+
+  <h2>O que já está confirmado</h2>
+  <div class="rolagem">
+    <table>
+      <thead><tr><th>Etapa</th><th>Situação</th><th>Quando</th></tr></thead>
+      <tbody>
+        <tr><td>Entrega de 600 sacas no Armazéns Gerais Varginha</td><td><span class="estado e-registrado">Confirmada</span></td><td>15/09/2026</td></tr>
+        <tr><td>Amostra classificada pelo árbitro</td><td><span class="estado e-registrado">Aprovada</span></td><td>18/09/2026</td></tr>
+        <tr><td>Pagamento de R$ 966.000,00</td><td><span class="estado e-registrado">Recebido</span></td><td>21/09/2026</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Confirmação das partes</h2>
+  <div class="rolagem">
+    <table>
+      <thead><tr><th>Parte</th><th>Situação</th><th>Quando</th></tr></thead>
+      <tbody>
+        <tr><td>José Ribamar Andrade (vendedor, você)</td><td><span class="estado e-assinaturas">Aguardando</span></td><td>—</td></tr>
+        <tr><td>Exportadora Monte Verde Ltda (comprador)</td><td><span class="estado e-registrado">Confirmou</span></td><td>21/09/2026, às 18h12</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="campo-opcao">
+    <input type="checkbox" id="declaro" name="declaro" checked>
+    <label for="declaro">Declaro que o contrato foi cumprido: o café foi entregue, a amostra aprovada e o pagamento recebido. Não tenho nada a reclamar sobre este contrato.</label>
+  </div>
+
+  <div class="caixa">
+    <h3 class="sem-margem-topo">O que acontece depois</h3>
+    <ol style="margin-bottom:0">
+      <li>O contrato passa para <span class="estado e-registrado">Liquidado</span>.</li>
+      <li>O clube pede a baixa da CPR na B3.<sup class="nota-ref"><a href="#nota-2" id="ref-2">2</a></sup></li>
+      <li>Vocês recebem por e-mail o comprovante de liquidação e, depois, o da baixa.</li>
+    </ol>
+  </div>
+
+  <div class="acoes">
+    <a class="botao" href="10b-detalhe-registro-concluido.html">Confirmar liquidação</a>
+    <a class="botao-secundario" href="31-informar-problema.html">Há um problema</a>
+  </div>
+
+  <a class="link-voltar" href="10b-detalhe-registro-concluido.html">Voltar para o contrato</a>
+
+  <aside class="notas-rodape" aria-label="Notas do mockup">
+    <h2>Notas do mockup</h2>
+    <ol>
+    <li id="nota-1"><strong>Variação assumida (1.70).</strong> As duas partes confirmam, por um aceite simples na plataforma, sem certificado digital. A outra opção é bastar o comprador, ou exigir assinatura com certificado como num registro.</li>
+    <li id="nota-2"><strong>Variação assumida (1.70, 2.10).</strong> Quem pede a baixa na B3 é o escritório, como Agente de Registro, a partir de um aviso do backoffice. A baixa também poderia ser automática, pela mesma integração do registro.</li>
+    <li id="nota-hist"><strong>Histórico da tela.</strong> Nova, 23/10/2026. Faz parte das ações de liquidação da tela 10b.</li>
+    </ol>
+  </aside>
+
+</main>
+</body>
+</html>

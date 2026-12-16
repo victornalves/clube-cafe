@@ -1,6 +1,10 @@
 # Pendências — Lista Única
 
-21/10/2026 · revisão 6 · junta, sem repetição, as perguntas abertas das seis frentes mais o que as reuniões com o Wado abriram (24/09 e 07/10). Ver `planejamento/atas-reunioes-wado.md`, `planejamento/reunião 4.md` e `consolidacao-rev5.md`.
+11/11/2026 · revisão 8 · junta, sem repetição, as perguntas abertas das seis frentes mais o que as reuniões com o Wado abriram (24/09, 01/10, 07/10 e 10/11). Ver `planejamento/atas-reunioes-wado.md`, `planejamento/reunião 3.md`, `planejamento/reunião 4.md`, `planejamento/reunião 5.md` e `consolidacao-rev5.md`.
+
+**Rev. 8 (reunião 5, 10/11, primeira sobre o MVP rodando):** entram 1.72 a 1.75 e 2.30 a 2.33. A 1.36 e a 2.21 (modalidades) e a 1.44 (pagamento adiantado) foram respondidas; a 1.45 ganhou o segundo corretor.
+
+**Rev. 7:** entram 1.45 a 1.71, 2.28 e 2.29, que até aqui só existiam nas notas de rodapé dos mockups (reuniões 3 e 4). Novo tema: limite de negociação e análise de risco. A 1.29 (seguro) e a 1.44 (pagamento adiantado) foram atualizadas. A mesma lista, com coluna para a decisão, está em `pendencias-decisoes.xlsx`.
 
 Organizada por **quem responde**, para cada bloco virar uma reunião ou um e-mail. Dentro de cada bloco, o que trava preço vem primeiro.
 
@@ -23,6 +27,17 @@ Usar junto com o roteiro de `mockup/README.md`.
 - **Intermediário (corretor)** passa a ser parte do registro. Se quem está logado é corretor, o papel vem marcado.
 - Usar **"limite de negociação na plataforma"**, nunca "crédito".
 
+**Decidido em 10/11/2026** (reunião 5, sobre o MVP; ver `planejamento/reunião 5.md`):
+
+- **Não existe modalidade de liquidação:** toda operação é física, conforme o contrato. Washout fica para outro momento (responde 1.36 e 2.21; 1.41 e 2.26 continuam em aberto, sem pressa).
+- **Novo registro é a primeira aba** e a página de entrada do membro; a listagem é secundária.
+- **A contraparte é encontrada por busca pelo nome**, nunca por lista de todos os membros. Os termos de privacidade autorizam a consulta de quem é membro.
+- **Adesão aberta a não produtores**, inclusive estrangeiros. Atuação: produtor, cooperativa, comerciante (no lugar de exportadora), industrial (no lugar de torrefadora), corretor. Sacas por safra e coordenadas da fazenda só para produtor; coordenadas opcionais.
+- **Aceite na adesão**, no estilo de loja de aplicativos: termos de uso, LGPD, estatuto, comitês, contratos e padrões de qualidade. No primeiro acesso depois da aprovação, não há novo aceite.
+- **Pagamento adiantado:** total ou parcial, com o valor no parcial, sem justificativa (responde 1.44).
+- **Prazo na B3:** o campo de prazo tem 3 dígitos (até 999 dias), sem efeito jurídico. Prazo maior vai como 999.
+- **Entrega** até dezembro de 2029.
+
 ### Travam preço ou arquitetura
 
 | # | Pergunta | Trava | Origem |
@@ -41,7 +56,11 @@ Usar junto com o roteiro de `mockup/README.md`.
 | 1.26 | ~~Haverá CPR com garantia real no início? Se sim: e-mail com fator extra, ICP só nesses casos, ou fora do MVP?~~ **Perde o sentido em 07/10/2026:** certificado vale para qualquer CPR, com ou sem garantia real | — | Idem, §4 |
 | 1.40 | **Cadastro de empresa.** O membro é sempre uma pessoa (CPF) que pode estar vinculada a uma ou mais empresas (CNPJ), ou existe cadastro direto de CNPJ como membro? Junto com isso: aceitar **e-CNPJ** na assinatura, ou só o e-CPF do representante? Decide quem é a parte do registro, como se comprova o poder de representação (contrato social, procuração) e quais fornecedores de assinatura servem (a Clicksign só aceita e-CPF) | A P | Reunião 4, 07/10; esclarecimento de 21/10. Liga 1.3 e 1.31 |
 | 1.42 | **Nível de exigência de assinatura parametrizável.** Quais níveis existem (certificado ICP-Brasil, avançada, e-mail), a que se aplica cada flag (tipo de documento, tipo de parte, valor, garantia real) e quem pode alterar. Padrão definido: certificado em tudo | A | Reunião 4, 07/10; esclarecimento de 21/10 |
-| 1.29 | O item **"Seguro"**, citado na reunião 2 e deixado em aberto pelo próprio Wado: é um serviço de seguro por operação, oferecido a comprador/vendedor, ou uma apólice do clube para cobrir prejuízo em caso de falha? Decide se vira módulo de produto ou fica fora | A | Reunião 2, 24/09 |
+| 1.29 | O item **"Seguro"**. **Respondida em parte, 01/10:** é um seguro de performance, oferecido aos dois lados da transação, como serviço padrão, se o clube conseguir quem ofereça. Resta: quem paga, como é cotado, quem oferece, e se é opcional ou padrão em todo registro | A | Reunião 2, 24/09; reunião 3, 01/10; mockup 07, 07b |
+| 1.48 | O cadastro precisa de dados da propriedade (matrícula, área, CAR) além do que está no mockup? Muda o formulário da proposta e o tamanho da Fase 1 | P | Mockup 11. Liga 1.9 |
+| 1.49 | Quantos modelos de contrato entram no escopo fechado? Proposta: um no primeiro ciclo, adicionais cotados por unidade | P | Mockup 07 |
+| 1.55 | **Armazém com dois papéis:** armazém geral (só entrega, não negocia) e armazém negociante. Um cadastro com dois papéis, ou dois tipos de cadastro? O armazém credenciado vira membro automaticamente? Vado disse que sim, mas ficou de reavaliar | A | Reunião 3, 01/10; mockup 18, 18b; diagrama C2 |
+| 1.58 | **Papel "cúpula"** (define limite, recebe aviso urgente, libera ou nega registro retido, expulsa membro): tem login no sistema ou só recebe o aviso? Quem está na lista, ordem de chamada, tempo antes de escalar, e se a ligação com IA só informa ou também recebe a decisão por voz | A | Reunião 3, 01/10; mockup 21, 22b; diagrama D1 |
 
 ### Travam fluxo
 
@@ -59,10 +78,40 @@ Usar junto com o roteiro de `mockup/README.md`.
 | 1.28 | O comitê de admissão precisa de registro formal no sistema (conta, voto individual), ou o backoffice só gera um relatório para a reunião semanal e depois materializa a decisão tomada offline, com um parecer opcional por pedido? | F | Reunião 2, 24/09 e esclarecimento de 01/10 |
 | 1.31 | Uma parte do registro (empresa) pode precisar de mais de um signatário. Quantos signatários no máximo por parte? Todos precisam assinar dentro da mesma janela de 5 a 15 minutos do envelope? | F | Reunião 2, 24/09 |
 | 1.35 | O que fazer quando o payload de um registro tem alta chance de falhar na B3 (dado fora do domínio, formato inválido). Existe validação prévia aceitável antes de liberar o envelope para assinatura, para nunca assinar um contrato que vai falhar no registro? | F A | Reunião 2, 24/09. Wado chama falha de registro de "erro grave": o contrato assinado não pode ficar sem efeito por erro técnico |
-| 1.36 | Washout, liquidação por diferença e mudança de local de entrega: o próprio Wado não tem certeza de como isso se encaixa numa CPR física só de liquidação física. Esclarecer o que são essas modalidades e se cabem no clube | F | Reunião 2, 24/09; esclarecimento de 01/10. Ver 1.41 |
+| 1.36 | ~~Washout, liquidação por diferença e mudança de local de entrega~~ **Respondida em 10/11: não existe modalidade de liquidação, toda operação é física. Washout fica para outro momento.** Texto original: o próprio Wado não tem certeza de como isso se encaixa numa CPR física só de liquidação física. Esclarecer o que são essas modalidades e se cabem no clube | F | Reunião 2, 24/09; esclarecimento de 01/10. Ver 1.41 |
 | 1.41 | **Distrato / washout.** Ideia da reunião 4: um registro paralelo, criado já vinculado ao registro ativo que encerra. Tudo o mais está em aberto e depende do cliente e do escritório: nome, valor a pagar e como é calculado, quem pode propor, quem assina, se passa pelo comitê ou pelo backoffice, e o que acontece com a CPR na B3 (baixa, cancelamento, novo registro). **Ainda em discussão pelo time** | F A | Reunião 4, 07/10; esclarecimento de 21/10 |
 | 1.43 | Produtor cadastrado por um corretor: até aceitar os termos iniciais com o próprio certificado, ele fica num estado "pendente" e não pode ser selecionado como parte. Confirma? O convite vai por e-mail com prazo de validade? | F | Reunião 4, 07/10. Proposta nossa para o estado |
-| 1.44 | Opção "pagamento já adiantado" no registro: é só informativa, ou muda alguma coisa na liquidação, no documento ou no payload da B3? | F | Reunião 4, 07/10 |
+| 1.44 | ~~Opção "pagamento já adiantado"~~ **Respondida em 10/11:** total ou parcial, com o valor no parcial. No MVP, o parcial abate do saldo na etapa de pagamento e o total pula a etapa. O que ainda falta detalhar está na 1.74 | F | Reunião 4, 07/10 |
+| 1.45 | O corretor, como parte intermediário, também assina o envelope do registro, além do produtor e da outra parte? Já decidido: ele nunca assina pelo produtor. **Proposta nossa, 23/10 (tela 9c):** sim, como interveniente, só o contrato, não a CPR. Falta o aceite do cliente, e o que acontece se só ele não assinar dentro da janela | F | Reunião 4, 07/10; RN-59; mockup 05, 05c |
+| 1.46 | Gravação da Mesa de Negociação: o aceite precisa ser de todos os participantes, ou só de quem abre a Mesa? O mockup assume todos. Texto e base legal ficam com o escritório (2.27) | F | Reunião 4, 07/10; mockup 05b |
+| 1.50 | Negociação sem a Mesa: as contrapropostas ficam registradas no sistema, ou só o resultado, preenchido pelo autor e aceito pela contraparte? O mockup ilustra a segunda opção | F | Mockup 05b |
+| 1.51 | A negociação pode continuar em paralelo à assinatura, ou termina antes de abrir o envelope? Vale com e sem Mesa | F | Mockup 05b |
+| 1.52 | Depois de Registrado, o registro ganha status posteriores (em entrega, liquidado, vencido)? Mapear a partir do processo da B3 | F | Reunião 3, 01/10; mockup 10b |
+| 1.53 | Depois de registrado: como se faz a liquidação antecipada ou em dia, o membro ainda pode cancelar ou alterar o contrato, e o clube acompanha o cumprimento ou a responsabilidade termina no registro? | F | Mockup 10b |
+| 1.54 | **Troca de partes** na liquidação: aditivo (o contrato continua e troca a parte) ou distrato com novo contrato? Quem pode pedir, e o limite de quem assume entra na conta? Aditivo depois de Registrado é aditamento na B3, fora do MVP | F | Reunião 3, 01/10; mockup 23. Ver 2.28 |
+| 1.68 | Na tela 05, qualquer membro pode escolher "Sou o corretor" num registro, ou só quem tem cadastro de corretor? Decide se "corretor" é um tipo de cadastro ou um papel por registro | F | Ajuste da tela 05, 23/10 |
+| 1.69 | Entrega no armazém: quem informa, o vendedor ou o próprio armazém? O armazém geral emite certificado de depósito (CDA/WA) para o café do clube? | F | Ajuste da tela 10b, 23/10 |
+| 1.70 | Liquidação: basta uma das partes confirmar, ou as duas? Quem dá baixa da CPR na B3, o escritório como Agente de Registro (2.10)? | F | Ajuste da tela 10b, 23/10 |
+| 1.71 | Ocorrência por falta de entrega ou de pagamento: o que o backoffice faz com ela, além de orientar a arbitragem fora da plataforma (RN-133), e se ela pesa no limite ou no histórico do membro | F | Ajuste da tela 10b, 23/10 |
+| 1.72 | **Um corretor de cada lado.** Confirmar com o Adelson se a negociação pode ter corretor do vendedor e corretor do comprador. O MVP já aceita os dois, cada um opcional, e o mesmo corretor nos dois lados; cada corretor assina o contrato como interveniente | F | Reunião 5, 10/11. Liga 1.45 |
+| 1.73 | **Pessoas da empresa que só acessam.** Na proposta de empresa, hoje todas as pessoas informadas assinam. Prever na adesão quem só acessa (opera sem assinar) e quem assina com procuração, como no cadastro do backoffice? | F | Reunião 5, 10/11 (exemplo da UZCafé) |
+| 1.74 | Pagamento adiantado: o campo fica sem justificativa, mas "ainda a elaborar". O que falta: data do adiantamento, forma (dinheiro ou insumos, como pede a CPR), comprovante? | F | Reunião 5, 10/11 |
+| 1.75 | Registro registrado: o membro vê o status na B3 e baixa a CPR e o contrato em PDF. Layout e campos da tela de detalhe ainda a definir | F | Reunião 5, 10/11 |
+| 1.62 | O membro vê só seis situações do registro: falha, recusa técnica e correção interna aparecem para ele como "em processamento". Concorda com esse recorte? | F | Mockup 04, 10 |
+| 1.63 | Depois de um erro 422 da B3, o reenvio sem mudança fica liberado, ou bloqueado, obrigando outro caminho? | F | Mockup 16a |
+| 1.64 | Quem pode editar o envio à B3: qualquer operador, ou só quem tem papel técnico? É a ação de maior poder do sistema | F | Mockup 16b. Liga 1.10 |
+| 1.66 | Cancelamento pelo backoffice: o membro é avisado antes, ou só descobre pela tela? Segunda pessoa aprovando é a 1.16 | F | Mockup 16d |
+
+### Limite de negociação e análise de risco
+
+Tema novo da reunião 3 (01/10). Já decidido: o termo é **"limite de negociação na plataforma"**, nunca "crédito" (07/10). O membro não vê o próprio limite: ele fica só no backoffice, na área Limites (23/10). O algoritmo só chama a atenção, quem decide é uma pessoa. Registro de suspeito de fraude é assinado, mas não vai para a B3 até um humano confirmar.
+
+| # | Pergunta | Trava | Origem |
+|---|---|---|---|
+| 1.56 | Limite: valor inicial, se tem período (hoje é geral, sem período), quem define, e o que conta como "em aberto" (só registrados, ou também assinados e em negociação) | F | Reunião 3, 01/10; mockup 21 |
+| 1.57 | Ajuste de limite: quem aprova (uma ou duas pessoas), como o membro pede aumento, já que não vê o limite na plataforma (decidido em 23/10), e se há revisão periódica obrigatória | F | Mockup 21b |
+| 1.59 | Registro retido para análise: quem decide é sempre uma pessoa da cúpula, ou o "agente" pode ser a IA da ligação? Em que momento o clube pode negar (antes ou depois da assinatura), e qual o tempo máximo de espera da análise, análogo aos 15 minutos da assinatura? | F | Reunião 3, 01/10; mockup 22 |
+| 1.60 | Expulsão de membro: quem decide, com que rito, e o que acontece com os contratos em aberto dele | F | Reunião 3, 01/10 |
 | 1.37 | Critério de credenciamento de armazéns: quem aprova, que documentos o armazém apresenta, prazo de validade do credenciamento | F | Reunião 2, 24/09, escopo novo de armazéns |
 | 1.38 | Árbitros classificadores: cadastro é interno ao clube? Como o sistema confirma que um árbitro não tem vínculo com nenhuma das empresas envolvidas na negociação, antes de permiti-lo como classificador daquele registro? | F | Idem |
 | 1.39 | Fluxo de amostras: quem coleta a amostra, quem aprova, e o que acontece se a amostra for reprovada (negócio cai, ou há tolerância de reclassificação)? | F | Idem |
@@ -76,6 +125,15 @@ Usar junto com o roteiro de `mockup/README.md`.
 | 1.21 | Validade do convite, prazo de coleta de assinaturas, lembretes | O | **Superada em parte, 24/09.** A coleta de assinaturas do registro passa a ser uma janela curta e síncrona (5–15 minutos, configurável, default 15 min), não mais dias com lembretes. RN-89 a 92 revistas em `regras-de-negocio.md` |
 | 1.22 | Por quanto tempo guardar os registros de auditoria | O | Mockup 14 |
 | 1.30 | Prazo de reunião do comitê de admissão: sempre semanal, ou existe análise expressa para caso urgente? | O | Reunião 2, 24/09 |
+| 1.47 | Proposta de adesão: validade do link de assinatura do candidato e dos proponentes (maior que os 15 minutos do registro; o mockup usa 10 dias como exemplo), e formato e quantidade de anexos aceitos | O | Mockup 02, 02b, 02c. Na reunião 3, "não colocar prazo" depois do envio ficou como questão de discussão |
+| 1.65 | Reassinatura pedida pelo backoffice: que texto o membro recebe por e-mail, para não achar que houve fraude? | O | Mockup 16c |
+
+### Detalhes de tela, não travam nada
+
+| # | Pergunta | Origem |
+|---|---|---|
+| 1.61 | Mesa de Negociação: quem edita os campos (só quem está "com a palavra", ou qualquer participante) e como resolver edição simultânea. Fica para quando a integração de vídeo for cotada | Mockup 06b |
+| 1.67 | A coluna "Membro vê" na lista do backoffice ajuda o operador ou polui a tela? | Mockup 14 |
 
 ### Identidade visual, só depois do fluxo aprovado
 
@@ -119,12 +177,18 @@ Dois e-mails: um técnico, um jurídico. O técnico destrava trabalho imediatame
 | 2.18 | ~~Superada em 07/10: toda assinatura usa certificado.~~ Como Agente de Registro, aceita registrar CPR assinada por e-mail? Que cláusula de forma de assinatura vai no termo de adesão e na CPR? | A | `estudo-assinatura-sem-certificado.md` |
 | 2.19 | ~~Superada em 07/10.~~ E-mail mais login com segundo fator na plataforma enquadra como assinatura avançada? | A | Idem, §3.1 |
 | 2.20 | Pix ou biometria facial da Clicksign atendem o art. 3º, § 4º, II para garantia real? | A | Idem, §4 |
-| 2.21 | A CPR é física e a liquidação sempre física nos casos até agora descritos. Washout e liquidação por diferença/antecipada aparecem citados pelo cliente como modalidades possíveis. São compatíveis com CPR física, ou pressupõem outro instrumento? | F | Reunião 2, 24/09; ver pendência 1.36 |
+| 2.21 | **Respondida pelo cliente em 10/11: só liquidação física por enquanto.** A CPR é física e a liquidação sempre física nos casos até agora descritos. Washout e liquidação por diferença/antecipada aparecem citados pelo cliente como modalidades possíveis. São compatíveis com CPR física, ou pressupõem outro instrumento? | F | Reunião 2, 24/09; ver pendência 1.36 |
 | 2.22 | O envelope de assinatura reúne CPR, contrato e eventuais outros documentos numa única sessão de assinatura, com janela curta (minutos). Isso é juridicamente equivalente a assinar cada documento separadamente, para efeito de validade da CPR e do contrato? | A | Reunião 2, 24/09 |
 | 2.23 | O termo de adesão do clube (contrato-mãe) é reassinado sempre que a versão mudar. Isso precisa de alguma formalidade adicional (aviso prévio, prazo de carência), ou a reassinatura simples basta? | A | Reunião 2, 24/09 |
 | 2.25 | Membro como pessoa física vinculada a empresas, ou cadastro direto de CNPJ? Para assinar pela empresa, basta o e-CPF do representante com poderes comprovados, ou é preciso e-CNPJ? Que documento comprova o poder no cadastro | A | Reunião 4, 07/10; ver 1.40 |
 | 2.26 | Distrato / washout como registro paralelo vinculado ao original: que forma jurídica tem, como se calcula o valor e o que se faz com a CPR registrada na B3 | F A | Reunião 4, 07/10; ver 1.41 |
 | 2.27 | Termo de aceite para gravar, ou não, a reunião na mesa de negociação: texto, base legal (LGPD) e por quanto tempo guardar a gravação | A | Reunião 4, 07/10 |
+| 2.28 | Troca de partes de contrato registrado: que forma jurídica tem (cessão, aditivo, ou distrato com novo contrato) e o que se faz com a CPR registrada na B3 | F A | Reunião 3, 01/10; ver 1.54 |
+| 2.30 | **"Local de desenvolvimento" na CPR em venda a descoberto.** A lei da CPR exige o local onde o produto é desenvolvido; o vendedor pode não ter o café ainda, inclusive no exterior. Proposta: declarar o armazém de entrega (ex.: in-store Carapina) como local. Vinícius diz que tem solução simples: qual? | F A | Reunião 5, 10/11 |
+| 2.31 | **Estrangeiro como membro e parte de CPR.** O MVP exige CPF ou CNPJ brasileiro de todo candidato, mesmo do exterior (a B3 identifica as partes por CPF/CNPJ, e a Receita emite os dois para não residentes). Confirmar que isso basta para ser credor ou emitente de CPR, e se há registro no Banco Central (capital estrangeiro) | A | Reunião 5, 10/11 |
+| 2.32 | **Texto dos termos de adesão:** termos de uso com LGPD, estatuto, comitês, contratos e padrões de qualidade, dizendo que a admissão é discricionária e pode ser negada sem explicação. Vinícius redige e envia | A | Reunião 5, 10/11. Liga 2.29 |
+| 2.33 | Lista de documentos da proposta de adesão além da carta de recomendação: procuração, contrato social, outros. E o modelo de CPR do grupo, com o quadro inicial | F | Reunião 5, 10/11 |
+| 2.29 | Termo "por decisão do clube, uma transação pode ser negada", sem explicação: redação e validade, inclusive quando as partes já assinaram e o registro fica retido antes da B3 | A | Reunião 3, 01/10; ver 1.59 |
 | 2.24 | Recomendante de uma proposta de adesão que não é membro do clube: que natureza tem a assinatura dele (declaração, carta de recomendação, outra), e isso expõe o clube a algum risco se a recomendação for falsa ou interessada? | F | Reunião 2, 24/09; ver pendência 1.27 |
 
 ---
@@ -189,7 +253,7 @@ Só vale enviar enquanto a Clicksign for finalista. Nenhum dos dois exige conta 
 
 Nem tudo acima precisa estar respondido. Para emitir proposta de escopo fechado do **núcleo**, bastam:
 
-- Cliente: ~~1.4~~, 1.9, 1.10, 1.14, 1.15, ~~1.25~~, 1.27, 1.28, 1.31, 1.35, 1.40, 1.42, 1.43
+- Cliente: ~~1.4~~, 1.9, 1.10, 1.14, 1.15, ~~1.25~~, 1.27, 1.28, 1.31, 1.35, 1.40, 1.42, 1.43, 1.45, 1.48, 1.49, 1.50, 1.68
 - Escritório: 2.8, 2.9, 2.12, ~~2.18~~, 2.21, 2.22, 2.25
 
 Para fechar **Fases 2 e 3** com número, somam-se:
@@ -198,7 +262,7 @@ Para fechar **Fases 2 e 3** com número, somam-se:
 - Escritório: 2.1, 2.2, 2.4, 2.14
 - Fornecedor escolhido: o bloco dele inteiro
 
-Para cotar os **blocos novos** (armazéns, árbitros, amostras, vídeo, seguro):
+Para cotar os **blocos novos** (armazéns, árbitros, amostras, vídeo, seguro, distrato, troca de partes, liquidação, limite e risco):
 
-- Cliente: 1.29, 1.36, 1.37, 1.38, 1.39, 1.41
-- Escritório: 2.26, 2.27
+- Cliente: 1.29, 1.36, 1.37, 1.38, 1.39, 1.41, 1.46, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.69, 1.70, 1.71, 1.57, 1.58, 1.59
+- Escritório: 2.26, 2.27, 2.28, 2.29

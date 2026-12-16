@@ -22,6 +22,11 @@ Decisões da reunião com Vado e Gesiel. Ver `planejamento/reunião 4.md` e `doc
 | Assinatura | Sai a lista "Documentos deste envelope" (`09`, `09-assinatura-mesa`) |
 | Mesa | Termo de aceite para gravar ou não a reunião (`05b`), indicador de gravação (`06b`) |
 | Limite | "Limite de crédito" vira **limite de negociação na plataforma** (`04`, `11`, `18`, `21`, `22b`) |
+| Partes, 23/10 | Em `05`, "Seu lado" vira **"Seu papel"**, com a opção **Sou o corretor**, que leva ao formulário de `05c` |
+| Assinatura, 23/10 | Nova tela `09c`: o corretor assina o envelope como terceira parte (interveniente), só o contrato, não a CPR. Proposta nossa, pendência 1.45 |
+| Liquidação, 23/10 | `10b` ganha o bloco **"O que você pode fazer agora"**: ações de sucesso (informar entrega, amostra, pagamento, liquidação, liquidação antecipada) e de insucesso (prorrogação, troca de partes, distrato, amostra reprovada, ocorrência). Status propostos depois de Registrado: em entrega, liquidado, distratado, em ocorrência. Pendências 1.69 a 1.71 |
+| Liquidação, 23/10 | Telas novas `24` a `31`, uma para cada ação da `10b`: entrega, amostra do lado do membro (aprovada e reprovada), pagamento, liquidação, liquidação antecipada, ajuste, distrato e ocorrência. Cada uma assume uma variação, descrita nas notas de rodapé, para revisar com o cliente |
+| Limite, 23/10 | O membro **não vê** o próprio limite. Sai de `04`, `07`, `07b`, `11` e `23`; fica só no backoffice, na área Limites (`21`, `21b`, `22`) |
 
 ### Revisão 2, reunião 3 (01/10/2026)
 
@@ -32,7 +37,7 @@ O mockup passou a refletir as decisões da reunião 3 com o Vado. Ver `planejame
 | Entrada | "Recomendantes" viram **proponentes**, sempre 2. O candidato anexa a carta de cada um, e os 3 assinam (`02`, `02b`, `02c`). Quem pede passa a ser o **candidato** |
 | Registro | O membro escolhe o seu **lado** (comprador ou vendedor) em `05`. Saem tipo, classificação, safra e modalidade de liquidação. Entra o **prazo de entrega em mês e ano** (`06`, `06b`, `07`, `07b`) |
 | Negociação | Novo estado **em negociação**, com ou sem Mesa (`04`, `05b`, `07`) |
-| Limite e risco | Telas novas `21`, `21b`, `22`, `22b`; limite visível ao membro em `04`, `07` e `11`; limite inicial na aprovação (`12c`) |
+| Limite e risco | Telas novas `21`, `21b`, `22`, `22b`; limite visível ao membro em `04`, `07` e `11` (retirado em 23/10, ver abaixo); limite inicial na aprovação (`12c`) |
 | Armazém e árbitro | Armazém **geral** só para entrega, sem virar membro automático (`18`, `18b`). Termo **impedido** para o árbitro (`19`) |
 | Liquidação | Entrega e troca de partes em `10b` e `23`. Seguro de performance como opcional em `07` |
 
@@ -103,10 +108,11 @@ Depois de ver a primeira versão ampliada, o cliente pediu estes ajustes, já ap
 | `08c-documento-cpr.html` | CPR completa, a um clique do resumo |
 | `09b-assinar-certificado.html` | Assinar o envelope com certificado digital ICP-Brasil, em token, nuvem ou arquivo |
 | `09-assinatura.html` | Envelope de assinatura, sem Mesa, janela curta, status por parte |
+| `09c-assinatura-corretor.html` | Envelope de assinatura com corretor: ele assina como interveniente, só o contrato |
 | `09-assinatura-mesa.html` | Envelope de assinatura, com Mesa ativa: assina sem sair da chamada |
 | `09-assinatura-mesa-concluido.html` | Negócio fechado e já registrado na B3, Mesa ainda ativa |
 | `10-detalhe-registro.html` | Detalhe do registro, linha do tempo |
-| `10b-detalhe-registro-concluido.html` | Detalhe de um registro já registrado |
+| `10b-detalhe-registro-concluido.html` | Detalhe de um registro já registrado, com as ações de liquidação |
 | `11-minha-conta.html` | Minha conta |
 
 ### Backoffice
@@ -132,6 +138,20 @@ Depois de ver a primeira versão ampliada, o cliente pediu estes ajustes, já ap
 | `18b-credenciar-armazem.html` | Analisar um pedido de credenciamento |
 | `19-arbitros.html` | Árbitros classificadores, com a regra de imparcialidade |
 | `20-amostras.html` | Fluxo de amostras: coleta, classificação, aprovação |
+| `23-trocar-partes.html` | Trocar uma das partes: aditivo ou distrato com novo contrato |
+
+### Liquidação (23/10, cada tela assume uma variação, ver notas de rodapé)
+| Arquivo | Tela |
+|---|---|
+| `24-informar-entrega.html` | Vendedor informa a entrega no armazém |
+| `25-amostra-membro.html` | Amostra aprovada, vista pelo membro |
+| `25b-amostra-reprovada.html` | Amostra reprovada: renegociar preço, contraprova ou desfazer |
+| `26-confirmar-pagamento.html` | Vendedor confirma o recebimento do pagamento |
+| `27-confirmar-liquidacao.html` | As duas partes confirmam a liquidação; baixa na B3 |
+| `28-liquidacao-antecipada.html` | Pedir entrega e liquidação antes do prazo |
+| `29-pedir-ajuste.html` | Pedir prorrogação ou ajuste (aditivo) |
+| `30-propor-distrato.html` | Propor distrato / washout, com cálculo pela diferença de mercado |
+| `31-informar-problema.html` | Informar problema e abrir ocorrência |
 
 ---
 
